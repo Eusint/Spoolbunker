@@ -1,0 +1,32 @@
+SpoolBunker - licentievoorwaarden / license terms
+Copyright (c) 2026 Eugene Strijdonck. Alle rechten voorbehouden. All rights reserved.
+
+NEDERLANDS
+
+1. SpoolBunker (de "Software") is geen open-source software. De broncode is zichtbaar, maar dat geeft
+   geen recht op gebruik, wijziging of verspreiding.
+2. Gebruik van de Software is alleen toegestaan met een geldige licentiecode, verstrekt door de
+   rechthebbende, en alleen binnen de looptijd en de functies van die licentie. Dit geldt voor iedere
+   installatievorm: zelf gehost (Proxmox, Docker), als Home Assistant-app en de door ons gehoste versie.
+3. Het is niet toegestaan de licentiecontrole te omzeilen, uit te schakelen of te wijzigen, licentiecodes
+   te delen buiten de voorwaarden van de licentie, of de Software (gewijzigd of ongewijzigd) te verkopen,
+   te verhuren, aan te bieden of te verspreiden zonder schriftelijke toestemming van de rechthebbende.
+4. De Software wordt geleverd "zoals hij is", zonder enige garantie. De rechthebbende is niet aansprakelijk
+   voor schade door het gebruik van de Software, voor zover de wet dat toestaat.
+5. Op deze voorwaarden is Nederlands recht van toepassing.
+
+ENGLISH
+
+1. SpoolBunker (the "Software") is not open-source software. The source code being visible does not grant
+   any right to use, modify or distribute it.
+2. Use of the Software requires a valid license code issued by the copyright holder, and is limited to the
+   term and features of that license. This applies to every form of installation: self-hosted (Proxmox,
+   Docker), as a Home Assistant app, and the version hosted by us.
+3. You may not circumvent, disable or modify the license check, share license codes outside the terms of
+   the license, or sell, rent, offer or distribute the Software (modified or not) without written
+   permission from the copyright holder.
+4. The Software is provided "as is", without warranty of any kind. To the extent permitted by law, the
+   copyright holder is not liable for any damage resulting from its use.
+5. These terms are governed by Dutch law.
+
+Contact: Eugene Strijdonck

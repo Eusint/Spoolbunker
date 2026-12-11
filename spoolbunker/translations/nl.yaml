@@ -1,0 +1,9 @@
+configuration:
+  default_role:
+    name: Standaardrol
+    description: Rol voor Home Assistant-gebruikers die de app voor het eerst openen (viewer, editor of admin).
+  admin_users:
+    name: Beheerders
+    description: Gebruikersnamen uit Home Assistant die altijd beheerder zijn. Leeg = de eerste die de app opent wordt beheerder.
+network:
+  8000/tcp: "Directe toegang: telefoon-app (PWA), weegschaal en API"

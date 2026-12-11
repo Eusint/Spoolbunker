@@ -1,0 +1,76 @@
+"""Geplande taken (elke minuut gecontroleerd): back-up, prijscontrole, uitleen-herinneringen, opruimen."""
+import asyncio
+import logging
+from datetime import datetime
+
+from . import appsettings
+
+log = logging.getLogger("taken")
+_last: dict[str, str] = {}
+
+
+def _due_daily(name: str, hhmm: str) -> bool:
+    now = datetime.now()
+    today = now.strftime("%Y-%m-%d")
+    try:
+        h, m = (int(x) for x in (hhmm or "03:30").split(":")[:2])
+    except ValueError:
+        h, m = 3, 30
+    state = appsettings.get("jobs_state") or {}
+    if (now.hour, now.minute) >= (h, m) and state.get(name) != today and _last.get(name) != today:
+        _last[name] = today
+        appsettings.update({"jobs_state": {**state, name: today}})
+        return True
+    return False
+
+
+def tick() -> None:
+    from .db import SessionLocal
+    try:
+        from . import license as lic
+        lic.online_check()   # doet zelf niets als het minder dan 30 dagen geleden is of geen server is ingesteld
+    except Exception:  # noqa: BLE001
+        log.exception("Online licentiecontrole mislukt")
+    try:
+        from .integrations.printers.hub import hub
+        hub.tick_all()
+    except Exception:  # noqa: BLE001
+        log.exception("Urentellers printers bijwerken mislukt")
+    if appsettings.get("backup_enabled") and _due_daily("backup", appsettings.get("backup_time")):
+        from . import backup
+        backup.run("automatisch")
+    if _due_daily("prices", f"{int(appsettings.get('price_check_hour') or 7):02d}:05"):
+        from . import shopping
+        with SessionLocal() as db:
+            r = shopping.check_prices(db)
+            log.info("Prijscontrole: %s", r)
+    hour = datetime.now().strftime("%Y-%m-%d %H")
+    if _last.get("hourly") != hour:
+        _last["hourly"] = hour
+        from . import audit
+        from .routers.crew import remind_loans
+        with SessionLocal() as db:
+            remind_loans(db)
+            audit.purge(db)
+            _expire_reservations(db)
+
+
+def _expire_reservations(db) -> None:
+    from sqlalchemy import select
+
+    from .models import Reservation, utcnow
+    from .services import _aware
+    for r in db.scalars(select(Reservation).where(Reservation.until.is_not(None))):
+        if _aware(r.until) < utcnow():
+            db.delete(r)
+    db.commit()
+
+
+async def loop() -> None:
+    await asyncio.sleep(20)
+    while True:
+        try:
+            await asyncio.to_thread(tick)
+        except Exception:  # noqa: BLE001
+            log.exception("Geplande taak mislukt")
+        await asyncio.sleep(60)
