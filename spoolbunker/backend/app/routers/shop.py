@@ -236,7 +236,13 @@ def complete_order(oid: int, p: Principal = Depends(editor), db: Session = Depen
 # ---------------------------------------------------------------- barcodes
 @router.get("/barcode/{code:path}")
 def lookup(code: str, _: Principal = Depends(viewer), db: Session = Depends(get_db)):
-    return ords.resolve_code(db, code)
+    from .. import barcode_catalog as bc
+    r = ords.resolve_code(db, code)
+    if r["type"] == "filament":
+        r["last"] = bc.last_spool_info(db, r["filament_id"])
+    elif r["type"] == "unknown":
+        r = bc.suggest(db, r.get("code") or code.strip())
+    return r
 
 
 @router.post("/barcodes")

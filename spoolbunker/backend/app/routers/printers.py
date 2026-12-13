@@ -47,7 +47,10 @@ def printer_out(db: Session, p: Printer) -> dict:
                         .order_by(PrintJob.id.desc()))
         if job:
             live["started_at"] = services._aware(job.started_at).isoformat()
-    return {"counters": counters(db, p),"id": p.id, "name": p.name, "vendor": p.vendor, "model": p.model, "serial": p.serial, "host": p.host,
+    from ..integrations.printers import camera
+    ck = camera.kind_for(p.model)
+    return {"counters": counters(db, p), "camera": ck if ck in ("jpeg", "rtsp") else ("niet_ondersteund" if ck else None),
+            "id": p.id, "name": p.name, "vendor": p.vendor, "model": p.model, "serial": p.serial, "host": p.host,
             "has_access_code": bool(p.access_code), "enabled": p.enabled, "status": p.status, "sort": p.sort,
             "last_seen_at": p.last_seen_at.isoformat() if p.last_seen_at else None,
             "online": bool(live.get("online")), "live": live, "units": list(units.values())}
@@ -235,3 +238,23 @@ def set_counters(pid: int, body: CountersIn, _: Principal = Depends(admin), db: 
         p.stats_since = utcnow()
     db.commit()
     return counters(db, p)
+
+
+@router.get("/printers/{pid}/camera.jpg")
+async def camera_snapshot(pid: int, after: int = 0, _: Principal = Depends(viewer), db: Session = Depends(get_db)):
+    """Nieuwste camerabeeld. Met ?after=<volgnummer> wacht hij (max 8 s) op een nieuwer beeld."""
+    from fastapi.concurrency import run_in_threadpool
+    from fastapi.responses import Response
+    from ..integrations.printers import camera
+    p = _printer(db, pid)
+    if camera.kind_for(p.model) is None:
+        raise HTTPException(404, "Deze printer heeft geen ondersteunde camera")
+    st = camera.get(p.id, p.host or "", p.access_code or "", p.model)
+    if not st:
+        raise HTTPException(400, "IP-adres of toegangscode ontbreekt")
+    jpg = await run_in_threadpool(st.wait_frame, after, 8)
+    if not jpg:
+        raise HTTPException(503, st.error or "Nog geen camerabeeld (de camera start op)")
+    return Response(jpg, media_type="image/jpeg", headers={
+        "Cache-Control": "no-store", "X-Frame-Seq": str(st.seq),
+        "X-Frame-Age": f"{max(0.0, __import__('time').time() - st.frame_at):.1f}"})

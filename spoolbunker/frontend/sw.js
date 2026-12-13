@@ -1,5 +1,5 @@
 // Service worker: app-shell offline beschikbaar, API altijd via netwerk.
-const CACHE = 'sb-v340';
+const CACHE = 'sb-v360';
 const SHELL = ['./', 'index.html', 'app.js', 'styles.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {

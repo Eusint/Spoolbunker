@@ -13,4 +13,4 @@ One bunker full of filament, for you and your friends.
 Een nieuwe versie verschijnt vanzelf als update in Home Assistant. Updaten via de app zelf
 (Instellingen → Systeem, met `filamentvoorraad-<versie>.tar.gz`) blijft ook werken.
 
-Huidige versie: **3.4.0**
+Huidige versie: **3.6.0**

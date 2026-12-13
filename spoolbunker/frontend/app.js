@@ -1514,10 +1514,34 @@ VIEWS.toevoegen = async (view, params) => {
     scannedCode = code;
     $('#scaninfo').classList.remove('hidden');
     $('#scaninfo .code').textContent = code;
+    const kindTxt = (k) => (k ? ` (${SPOOL_KIND_NL[k].toLowerCase()})` : '');
     if (r.type === 'filament') {
       const f = filaments.find((x) => x.id === r.filament_id);
-      if (f) { select(f); if (r.spool_kind) setKind(r.spool_kind); toast(`Herkend: ${f.label}${r.spool_kind ? ` (${SPOOL_KIND_NL[r.spool_kind].toLowerCase()})` : ''}`); }
-    } else toast('Nieuwe barcode: kies of vul het filament in, de app onthoudt hem');
+      if (f) {
+        select(f);
+        const k = r.spool_kind || r.last?.spool_kind;
+        if (k) setKind(k);
+        // zelfde als vorige keer: leverancier en locatie (prijs en gewicht komen al van het filament)
+        if (r.last?.supplier && !form.supplier.value) form.supplier.value = r.last.supplier;
+        if (r.last?.location_id && form.location_id.querySelector(`option[value="${r.last.location_id}"]`)) form.location_id.value = String(r.last.location_id);
+        toast(`Herkend: ${f.label}${kindTxt(k)}${r.source ? ` · via ${r.source}` : ''}`);
+      }
+    } else if (r.type === 'suggestion') {
+      // nieuw filament, maar de gegevens zijn bekend (ingebouwde lijst of een vriend)
+      const p = r.product;
+      select(null);
+      form.manufacturer.value = p.manufacturer || '';
+      form.material.value = p.material || '';
+      form.color_name.value = p.color_name || '';
+      if (p.color_hex) { form.color_hex.value = p.color_hex; form.color_hex.dispatchEvent(new Event('input')); }
+      if (p.color_mode && p.color_mode !== 'single') cmode.set(p.color_mode, p.color_hexes);
+      if (p.article_number) form.article_number.value = p.article_number;
+      if (p.net_weight) setWeight(p.net_weight);
+      if (p.nozzle_temp && form.nozzle_temp) form.nozzle_temp.value = p.nozzle_temp;
+      if (p.bed_temp && form.bed_temp) form.bed_temp.value = p.bed_temp;
+      if (p.spool_kind) setKind(p.spool_kind);
+      toast(`Herkend: ${p.manufacturer} ${p.material} ${p.color_name}${kindTxt(p.spool_kind)} · via ${r.source}. Controleer en voeg toe.`);
+    } else toast('Nieuwe barcode: vul het filament één keer in, daarna herkent SpoolBunker hem');
   };
   const cmode = mountColorMode($('#cmode'), form.color_hex);
   const tareInput = $('#tare');
@@ -1813,6 +1837,9 @@ VIEWS.printers = async (view, params) => {
       openTray(printers.find((p) => p.id === Number(pid)), slot, reload);
     }));
     $$('[data-pedit]').forEach((b) => (b.onclick = () => editPrinter(printers.find((p) => p.id === Number(b.dataset.pedit)))));
+    $$('[data-camopen]').forEach((b) => (b.onclick = () => camSheet(printers.find((p) => p.id === Number(b.dataset.camopen)))));
+    $$('[data-camtoggle]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); const id = b.dataset.camtoggle; localStorage.setItem(`fv_cam_${id}`, camOn(id) ? '0' : '1'); draw(); }));
+    printers.forEach((p) => { if ($(`[data-cam="${p.id}"]`)) camStart(p.id); });
     $$('[data-pstats]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); printerDetail(printers.find((p) => p.id === Number(b.dataset.pstats)), reload); }));
     $$('[data-prefresh]').forEach((b) => (b.onclick = async () => { await run(() => api(`/printers/${b.dataset.prefresh}/refresh`, { method: 'POST' }), 'Status opgevraagd'); setTimeout(reload, 1500); }));
   };
@@ -1874,6 +1901,51 @@ async function printerDetail(p, onChange = () => {}) {
   draw();
 }
 
+// ------------------------------------------------------------------ camera
+// Eén lus per printer die alle <img data-cam="id"> bijwerkt zolang er een op het scherm staat.
+const CAM = {};
+function camStart(pid) {
+  const c = (CAM[pid] ||= { seq: 0, url: null, running: false, err: null, at: 0 });
+  if (c.running) return;
+  c.running = true;
+  (async () => {
+    while ($(`[data-cam="${pid}"]`)) {
+      try {
+        const res = await fetch(`api/printers/${pid}/camera.jpg?after=${c.seq}`, { headers: state.token && !INGRESS ? { Authorization: `Bearer ${state.token}` } : {}, cache: 'no-store' });
+        if (!res.ok) {
+          let msg = `Fout ${res.status}`;
+          try { msg = (await res.json()).detail || msg; } catch { /* */ }
+          throw new Error(msg);
+        }
+        const blob = await res.blob();
+        c.seq = Number(res.headers.get('X-Frame-Seq')) || c.seq + 1;
+        const old = c.url;
+        c.url = URL.createObjectURL(blob);
+        c.err = null; c.at = Date.now();
+        $$(`[data-cam="${pid}"]`).forEach((img) => { img.src = c.url; img.closest('.cam')?.classList.add('live'); });
+        $$(`[data-camerr="${pid}"]`).forEach((e) => (e.textContent = ''));
+        if (old) setTimeout(() => URL.revokeObjectURL(old), 2000);
+        await new Promise((r) => setTimeout(r, 400));
+      } catch (e) {
+        c.err = e.message;
+        $$(`[data-camerr="${pid}"]`).forEach((x) => (x.textContent = e.message));
+        $$(`[data-cam="${pid}"]`).forEach((img) => img.closest('.cam')?.classList.remove('live'));
+        await new Promise((r) => setTimeout(r, 4000));
+      }
+    }
+    c.running = false;
+  })();
+}
+const camOn = (id) => localStorage.getItem(`fv_cam_${id}`) !== '0';
+const camBox = (p, big = false) => `<div class="cam ${big ? 'big' : ''} ${CAM[p.id]?.url ? 'live' : ''}" ${big ? '' : `data-camopen="${p.id}"`}>
+  <img data-cam="${p.id}" alt="Camera ${esc(p.name)}" ${CAM[p.id]?.url ? `src="${CAM[p.id].url}"` : ''}>
+  <span class="cam-badge">● LIVE</span><span class="cam-err" data-camerr="${p.id}">${esc(CAM[p.id]?.err || 'Camera starten…')}</span></div>`;
+function camSheet(p) {
+  const sh = sheet(`${head(`${esc(p.name)} · camera`, 'Ongeveer één beeld per seconde (Bambu Lab)')}${camBox(p, true)}`);
+  camStart(p.id);
+  return sh;
+}
+
 function printerCard(p) {
   const l = p.live || {};
   const running = l.gcode_state === 'RUNNING' || l.gcode_state === 'PAUSE';
@@ -1888,6 +1960,7 @@ function printerCard(p) {
       ${can('editor') ? `<button class="icon-btn" data-prefresh="${p.id}" title="Status vernieuwen">${icon('refresh')}</button>` : ''}
       ${can('admin') ? `<button class="icon-btn" data-pedit="${p.id}" title="Instellingen">${icon('gear')}</button>` : ''}
     </div>
+    ${p.camera && p.camera !== 'niet_ondersteund' && p.enabled && camOn(p.id) ? camBox(p) : ''}
     ${running ? `<div><div class="row between small"><span class="muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(l.file || '')}</span><b class="num" style="font-size:18px">${l.progress ?? 0}%</b></div>
       <div class="progress big" style="margin-top:6px"><i style="width:${l.progress || 0}%"></i></div>
       <div class="eta"><span class="muted">${l.started_at ? `gestart ${clockTime(l.started_at)}` : ''}${l.layer ? `${l.started_at ? ' · ' : ''}laag ${l.layer}/${l.total_layers}` : ''}</span>
@@ -1895,6 +1968,7 @@ function printerCard(p) {
     ${p.online ? `<div class="temps"><span>Nozzle <b class="num">${l.nozzle_temp != null ? Math.round(l.nozzle_temp) : '—'}°</b></span><span>Bed <b class="num">${l.bed_temp != null ? Math.round(l.bed_temp) : '—'}°</b></span>${l.chamber_temp ? `<span>Kamer <b class="num">${Math.round(l.chamber_temp)}°</b></span>` : ''}</div>` : ''}
     ${p.counters ? `<div class="row wrap small muted" style="gap:12px">
       <span><b>${nf(p.counters.print_hours, 0)}</b> printuren</span><span><b>${p.counters.prints}</b> prints${p.counters.success_pct != null ? ` · ${p.counters.success_pct}% gelukt` : ''}</span>
+      ${p.camera && p.camera !== 'niet_ondersteund' && p.enabled ? `<a href="#" data-camtoggle="${p.id}">${camOn(p.id) ? 'Camera verbergen' : 'Camera tonen'}</a>` : ''}
       <a href="#" class="grow" style="text-align:right" data-pstats="${p.id}">Statistieken ›</a></div>` : ''}
     ${p.units.map((u) => `<div class="ams">
         <div class="ams-head"><span>${u.type === 'ext' ? 'Externe spoel' : u.type === 'ams_ht' ? `AMS HT ${u.unit.slice(2)}` : `AMS ${u.unit.slice(3)}`}</span>${u.humidity ? `<span>vocht ${esc(u.humidity)}</span>` : ''}</div>

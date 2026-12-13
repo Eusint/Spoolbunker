@@ -1,5 +1,19 @@
 # Wijzigingen
 
+## 3.6.0
+
+- **Camerabeeld van de printer** in SpoolBunker: bij Printers zie je het live beeld van de printercamera in de kaart, en met een tik groot. Werkt rechtstreeks via je netwerk (geen cloud) voor Bambu Lab P1P, P1S, A1 en A1 mini, met ongeveer één beeld per seconde (zoveel levert de printer).
+- Per printer *Camera verbergen* / *Camera tonen*. De verbinding met de camera staat alleen open zolang iemand kijkt.
+- Vereist op de printer: LAN-modus of *LAN Only Liveview* aan. Bij een probleem toont de app wat er mis is (toegangscode, printer uit, LAN Liveview uit).
+- X1-serie (X1C, X1E) gebruikt een andere videostroom; die volgt later.
+
+## 3.5.0
+
+- **Doos scannen slimmer**: een barcode die je één keer hebt gebruikt, herkent SpoolBunker daarna altijd. Bij de volgende doos zijn filament, soort (refill/spoel), gewicht, prijs, leverancier en locatie al ingevuld; alleen nog het aantal controleren.
+- **Herkennen via vrienden**: kent jouw SpoolBunker een barcode nog niet, dan vraagt hij het aan je gekoppelde vrienden. Heeft een vriend die doos al eens gescand, dan worden merk, materiaal, kleur, kleurcode, gewicht en soort voor je ingevuld (alleen productgegevens, geen voorraad).
+- **Ingebouwde barcodelijst**: begint met Bambu Lab PLA Basic Zwart refill (10101) en wordt per versie aangevuld.
+- Heb je het filament al, maar nog niet met deze barcode, dan wordt hij meteen gekoppeld.
+
 ## 3.4.0
 
 - **Licentie**: SpoolBunker werkt alleen met een geldige licentiecode, voor alle installatievormen (Proxmox, Docker, Home Assistant en gehost). Zonder code kun je alleen inloggen en de code invoeren (alleen een beheerder).

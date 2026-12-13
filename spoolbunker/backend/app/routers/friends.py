@@ -107,6 +107,14 @@ def fed_message(body: MessageIn, f: Friend = Depends(_peer), db: Session = Depen
     return {"ok": True}
 
 
+@router.get(f"{fed.API}/barcode/{{code:path}}")
+def fed_barcode(code: str, f: Friend = Depends(_peer), db: Session = Depends(get_db)):
+    """Vriend scant een doos die hij niet kent: wat weten wij erover (alleen het product, geen voorraad)."""
+    from .. import barcode_catalog as bc
+    p = bc.local_product(db, code.strip())
+    return {"found": bool(p), "product": p}
+
+
 @router.get(f"{fed.API}/group-orders")
 def fed_groups(f: Friend = Depends(_peer), db: Session = Depends(get_db)):
     from ..models import GroupOrder
