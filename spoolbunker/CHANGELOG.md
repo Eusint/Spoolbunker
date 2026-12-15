@@ -1,5 +1,22 @@
 # Wijzigingen
 
+## 3.7.0
+
+**Verzoeken van vrienden afhandelen**
+- Een spoedverzoek van een vriend kun je nu **uitlenen**, **verkopen** of **afwijzen** (melding → *Accepteren of afwijzen*, of Uitlenen → *Verzoeken van vrienden*). Je kiest welke rol(len) je meegeeft; aangebroken en oudste rollen staan bovenaan.
+- **Uitlenen**: de rol staat bij jou als *uitgeleend aan* en bij je vriend automatisch als *geleend van*, met de terugbrengdatum. Meldt een van beiden *Terug*, dan wordt het aan beide kanten bijgewerkt.
+- **Verkopen**: de rol komt automatisch in de voorraad van je vriend (met prijs en jou als leverancier). Bij jou staat hij onder *Verkocht, wacht op betaling* tot je op *Betaald* tikt; daarna gaat de rol naar het archief en ziet je vriend dat de betaling is verwerkt.
+- **Afwijzen**: je vriend krijgt een melding met je bericht.
+- Bij *Mijn verzoeken* zie je de status van je eigen verzoeken.
+- Leen je handmatig iets uit aan een gekoppelde vriend, dan staat het nu ook bij hem als geleend. Lukt dat niet (vriend offline), dan probeert de app het elk uur opnieuw. Ook bestaande uitleningen aan gekoppelde vrienden worden zo alsnog doorgegeven.
+
+**Huisstijl**
+- Alle groentinten zijn nu **#18800C** en alle grijstinten zijn afgeleid van **#B2B2B2** (neutraal grijs in plaats van groengrijs), ook in het logo, het app-icoon en de favicon.
+
+**Talen**
+- Taalkeuze: **Nederlands, English, Deutsch, Polski** (Instellingen → Account → Taal, en op het inlogscherm). De keuze geldt per gebruiker op al je apparaten.
+- Vertaald: menu, knoppen, inloggen, licentie en de meeste vaste teksten. De overige schermen en de meldingen volgen in volgende versies; tot dan blijven die Nederlands.
+
 ## 3.6.0
 
 - **Camerabeeld van de printer** in SpoolBunker: bij Printers zie je het live beeld van de printercamera in de kaart, en met een tik groot. Werkt rechtstreeks via je netwerk (geen cloud) voor Bambu Lab P1P, P1S, A1 en A1 mini, met ongeveer één beeld per seconde (zoveel levert de printer).

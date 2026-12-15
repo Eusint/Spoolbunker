@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import appsettings, events
+from .. import appsettings, events, trade
 from .. import federation as fed
 from ..auth import Principal, require, token_from_headers
 from ..db import SessionLocal, get_db
@@ -42,6 +42,7 @@ class FriendUpdateIn(BaseModel):
 
 class MessageIn(BaseModel):
     kind: str = "message"                       # request | message
+    uid: str | None = Field(default=None, max_length=32)
     ref: dict | None = None                     # bv. {"type": "filament", "id": 12}
     label: str | None = Field(default=None, max_length=200)
     quantity: float | None = None
@@ -325,9 +326,109 @@ async def message(fid: int, body: MessageIn, p: Principal = Depends(viewer)):
 
     def work():
         with SessionLocal() as db:
-            return fed.send_message(db, _friend(db, fid), data)
+            f = _friend(db, fid)
+            if data.get("kind") == "request" and (data.get("ref") or {}).get("type") == "filament":
+                data["uid"] = trade.remember_outgoing(db, f, data, p.name)
+            return fed.send_message(db, f, data)
     try:
         await run_in_threadpool(work)
     except fed.FriendError as e:
         _err(e)
     return {"ok": True}
+
+
+
+# ====================================================================== verzoeken, uitlenen en verkopen tussen vrienden
+@router.post(f"{fed.API}/requests/{{uid}}/decision")
+def fed_decision(uid: str, body: dict, f: Friend = Depends(_peer), db: Session = Depends(get_db)):
+    trade.receive_decision(db, f, uid, body)
+    return {"ok": True}
+
+
+@router.post(f"{fed.API}/loans")
+def fed_loan(body: dict, f: Friend = Depends(_peer), db: Session = Depends(get_db)):
+    trade.receive_loan(db, f, body)
+    return {"ok": True}
+
+
+@router.post(f"{fed.API}/loans/{{uid}}/returned")
+def fed_loan_returned(uid: str, body: dict, f: Friend = Depends(_peer), db: Session = Depends(get_db)):
+    trade.receive_return(db, f, uid, body)
+    return {"ok": True}
+
+
+@router.post(f"{fed.API}/sales/{{uid}}/paid")
+def fed_sale_paid(uid: str, body: dict, f: Friend = Depends(_peer), db: Session = Depends(get_db)):
+    trade.receive_paid(db, f, uid, body)
+    return {"ok": True}
+
+
+@router.get("/api/friend-requests")
+def list_requests(status: str | None = None, _: Principal = Depends(viewer), db: Session = Depends(get_db)):
+    from ..models import FriendRequest
+    q = select(FriendRequest).order_by(FriendRequest.status != "open", FriendRequest.id.desc())
+    if status:
+        q = q.where(FriendRequest.status == status)
+    return [trade.request_out(db, r) for r in db.scalars(q.limit(100))]
+
+
+@router.get("/api/friend-requests/{rid}")
+def get_request(rid: int, _: Principal = Depends(viewer), db: Session = Depends(get_db)):
+    from ..models import FriendRequest
+    r = db.get(FriendRequest, rid)
+    if not r:
+        raise HTTPException(404, "Verzoek niet gevonden")
+    return trade.request_out(db, r)
+
+
+class DecideIn(BaseModel):
+    decision: str                     # loan | sale | reject
+    spool_ids: list[int] = []
+    price_incl: float | None = None
+    due_at: str | None = None
+    message: str | None = Field(default=None, max_length=1000)
+
+
+@router.post("/api/friend-requests/{rid}/decide")
+async def decide_request(rid: int, body: DecideIn, p: Principal = Depends(require("editor"))):
+    if body.decision not in ("loan", "sale", "reject"):
+        raise HTTPException(400, "Kies uitlenen, verkopen of afwijzen")
+
+    def work():
+        from ..models import FriendRequest
+        with SessionLocal() as db:
+            r = db.get(FriendRequest, rid)
+            if not r:
+                raise HTTPException(404, "Verzoek niet gevonden")
+            return trade.decide(db, r, body.decision, p.name, body.spool_ids, body.price_incl, body.due_at, body.message)
+    try:
+        return await run_in_threadpool(work)
+    except trade.TradeError as e:
+        raise HTTPException(400, str(e))
+    except fed.FriendError as e:
+        raise HTTPException(502, f"Je vriend is niet bereikbaar, er is niets veranderd. ({e})")
+
+
+@router.get("/api/sales")
+def list_sales(open_only: bool = True, _: Principal = Depends(viewer), db: Session = Depends(get_db)):
+    from ..models import Sale
+    q = select(Sale).order_by(Sale.paid, Sale.id.desc())
+    if open_only:
+        q = q.where(Sale.paid.is_(False))
+    return [trade.sale_out(db, s) for s in db.scalars(q.limit(200))]
+
+
+class PaidIn(BaseModel):
+    paid: bool = True
+
+
+@router.post("/api/sales/{sid}/paid")
+async def sale_paid(sid: int, body: PaidIn, p: Principal = Depends(require("editor"))):
+    def work():
+        from ..models import Sale
+        with SessionLocal() as db:
+            s = db.get(Sale, sid)
+            if not s:
+                raise HTTPException(404, "Verkoop niet gevonden")
+            return trade.mark_paid(db, s, body.paid, p.name)
+    return await run_in_threadpool(work)

@@ -353,6 +353,11 @@ def receive_message(db: Session, f: Friend, body: dict) -> None:
             "contact": contact}
     actions = [{"id": "reply", "label": "Antwoorden", "url": f"#/vrienden?friend={f.id}&reply=1"}]
     if kind == "request":
+        from . import trade
+        r = trade.receive_request(db, f, body)
+        if r:
+            data["request_id"] = r.id
+            actions = [{"id": "decide", "label": "Accepteren of afwijzen", "url": f"#/uitlenen?request={r.id}"}, *actions]
         qty = body.get("quantity") or 1
         title = f"Spoedverzoek van {who} ({f.name}): {data['label']}"
         msg = f"{who} vraagt {qty:g}× {data['label']}." if isinstance(qty, (int, float)) else f"{who} vraagt {data['label']}."

@@ -53,6 +53,18 @@ def tick() -> None:
             remind_loans(db)
             audit.purge(db)
             _expire_reservations(db)
+            _retry_friend_loans(db)
+
+
+def _retry_friend_loans(db) -> None:
+    """Uitleningen aan vrienden die nog niet bij hen staan opnieuw doorgeven."""
+    from sqlalchemy import or_, select
+
+    from . import trade
+    from .models import Loan
+    for ln in db.scalars(select(Loan).where(or_(Loan.synced.is_(False), Loan.remote_uid.is_(None)), Loan.direction == "out",
+                                            Loan.returned_at.is_(None), Loan.friend_id.is_not(None))):
+        trade.push_loan(db, ln)
 
 
 def _expire_reservations(db) -> None:

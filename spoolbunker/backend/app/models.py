@@ -18,7 +18,7 @@ def utcnow() -> datetime:
 
 
 ROLES = ("viewer", "editor", "admin")
-SPOOL_STATUSES = ("nieuw", "open", "leeg", "archief")
+SPOOL_STATUSES = ("nieuw", "open", "leeg", "archief", "verkocht")
 LOCATION_KINDS = ("opslag", "droogbox", "printer", "ams")
 
 
@@ -565,6 +565,9 @@ class Loan(Base):
     label: Mapped[str] = mapped_column(String(200))
     person: Mapped[str] = mapped_column(String(120))
     friend_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    remote_uid: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)   # gedeeld met de vriend
+    color_hex: Mapped[str | None] = mapped_column(String(9), nullable=True)                 # voor geleend van een vriend
+    synced: Mapped[bool] = mapped_column(Boolean, default=True)
     quantity: Mapped[float] = mapped_column(Float, default=1)
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     reminded: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -601,4 +604,44 @@ class GroupOrderLine(Base):
     unit_price_incl: Mapped[float] = mapped_column(Float, default=0)
     url: Mapped[str | None] = mapped_column(String(400), nullable=True)
     paid: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class FriendRequest(Base):
+    """Verzoek om een rol (spoedverzoek) tussen vrienden; aan beide kanten bewaard met hetzelfde uid."""
+    __tablename__ = "friend_requests"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    uid: Mapped[str] = mapped_column(String(32), index=True)
+    friend_id: Mapped[int] = mapped_column(Integer, index=True)
+    direction: Mapped[str] = mapped_column(String(4), default="in")       # in = aan mij gevraagd, out = ik vroeg
+    filament_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # filament van de eigenaar
+    label: Mapped[str] = mapped_column(String(200), default="")
+    color_hex: Mapped[str | None] = mapped_column(String(9), nullable=True)
+    quantity: Mapped[float] = mapped_column(Float, default=1)
+    message: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    contact: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    from_user: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    status: Mapped[str] = mapped_column(String(16), default="open")       # open | uitgeleend | verkocht | afgewezen
+    answer: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    decided_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Sale(Base):
+    """Rol verkocht aan (out) of gekocht van (in) een vriend. Blijft open tot de betaling is voldaan."""
+    __tablename__ = "sales"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    uid: Mapped[str] = mapped_column(String(32), index=True)
+    friend_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    person: Mapped[str] = mapped_column(String(120), default="")
+    direction: Mapped[str] = mapped_column(String(4), default="out")
+    spool_id: Mapped[int | None] = mapped_column(ForeignKey("spools.id", ondelete="SET NULL"), nullable=True)
+    label: Mapped[str] = mapped_column(String(200), default="")
+    color_hex: Mapped[str | None] = mapped_column(String(9), nullable=True)
+    price_incl: Mapped[float | None] = mapped_column(Float, nullable=True)
+    paid: Mapped[bool] = mapped_column(Boolean, default=False)
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    request_uid: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    created_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

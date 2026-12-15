@@ -1,20 +1,26 @@
 :root {
-  --bg: #f3f5f4; --surface: #ffffff; --surface-2: #edf0ee; --surface-3: #e2e7e4; --text: #111613; --muted: #5d6b63;
-  --border: #dde3df; --accent: #08884f; --accent-2: #12b26f; --accent-text: #fff; --on-grad: #fff; --danger: #e0352b; --warn: #e07a10;
-  --ok: #16a865; --radius: 16px; --shadow: 0 1px 2px rgba(16,24,40,.05), 0 2px 8px rgba(16,24,40,.06);
+  /* huisstijl: groen #18800C, grijs #B2B2B2 (alle grijstinten zijn tinten van #B2B2B2) */
+  --brand-green: #18800C; --brand-grey: #B2B2B2;
+  --bg: color-mix(in srgb, #B2B2B2 30%, #fff); --surface: #ffffff; --surface-2: color-mix(in srgb, #B2B2B2 22%, #fff);
+  --surface-3: color-mix(in srgb, #B2B2B2 45%, #fff); --text: #111111; --muted: color-mix(in srgb, #B2B2B2 45%, #000);
+  --border: color-mix(in srgb, #B2B2B2 55%, #fff); --accent: #18800C; --accent-2: #18800C; --accent-text: #fff; --on-grad: #fff;
+  --danger: #e0352b; --warn: #e07a10;
+  --ok: #18800C; --radius: 16px; --shadow: 0 1px 2px rgba(16,24,40,.05), 0 2px 8px rgba(16,24,40,.06);
   --nav-h: 66px; --safe-b: env(safe-area-inset-bottom, 0px);
   --grad: linear-gradient(135deg, var(--accent), var(--accent-2));
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #0c0f0d; --surface: #141816; --surface-2: #1b201d; --surface-3: #252b27; --text: #eef2ef; --muted: #93a39a;
-    --border: #242b27; --accent: #2ee59d; --accent-2: #0ea865; --accent-text: #06130c; --on-grad: #06130c; --shadow: 0 1px 0 rgba(255,255,255,.02); }
+  :root { --bg: color-mix(in srgb, #B2B2B2 6%, #000); --surface: color-mix(in srgb, #B2B2B2 11%, #000);
+    --surface-2: color-mix(in srgb, #B2B2B2 16%, #000); --surface-3: color-mix(in srgb, #B2B2B2 22%, #000); --text: #f2f2f2; --muted: #B2B2B2;
+    --border: color-mix(in srgb, #B2B2B2 20%, #000); --accent: #18800C; --accent-2: #18800C; --accent-text: #fff; --on-grad: #fff;
+    --link: color-mix(in srgb, #18800C 75%, #fff); --shadow: 0 1px 0 rgba(255,255,255,.02); }
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text);
   font: 15px/1.45 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
 button, input, select, textarea { font: inherit; color: inherit; }
-a { color: var(--accent); text-decoration: none; }
+a { color: var(--link, var(--accent)); text-decoration: none; }
 h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
 h2 { font-size: 13px; margin: 24px 2px 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 650; }
 h3 { font-size: 16px; margin: 0 0 4px; }
@@ -160,7 +166,7 @@ details.section > .stack { padding-bottom: 14px; }
 @keyframes fade { from { opacity: 0; } }
 
 .toast { position: fixed; left: 50%; bottom: calc(var(--nav-h) + var(--safe-b) + 16px); transform: translateX(-50%) translateY(20px);
-  background: #1b201d; color: #fff; padding: 12px 16px; border-radius: 14px; opacity: 0; pointer-events: none; transition: .2s; z-index: 100;
+  background: color-mix(in srgb, #B2B2B2 18%, #000); color: #fff; padding: 12px 16px; border-radius: 14px; opacity: 0; pointer-events: none; transition: .2s; z-index: 100;
   max-width: calc(100% - 32px); box-shadow: 0 10px 30px rgba(0,0,0,.25); font-weight: 500; }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 .toast.err { background: var(--danger); }
@@ -300,13 +306,13 @@ pre.log { font-family: ui-monospace, Menlo, monospace; font-size: 12px; backgrou
 
 /* ---------- SpoolBunker-merk (v2.9) */
 .sidebar .brand .logo-img { width: 34px; height: 34px; border-radius: 10px; flex: none; }
-.mates { background: linear-gradient(90deg, #3ff0a8, #0ea865); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.mates { color: #18800C; }
 .sidebar .brand { letter-spacing: -.3px; font-size: 19px; }
 
 /* ---------- uitnodiging delen (v2.10) */
 .sharegrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .sharegrid .btn { justify-content: center; }
-.btn.wa { background: #25d366; color: #06130c; border: 0; }
+.btn.wa { background: #18800C; color: #fff; border: 0; }
 
 /* ---------- terugknop + compacter in Home Assistant (v2.10.1) */
 .topbar { justify-content: flex-start; }
@@ -351,12 +357,12 @@ pre.log { font-family: ui-monospace, Menlo, monospace; font-size: 12px; backgrou
 .bars.dense { gap: 1px; }
 .bars.dense .b i { border-radius: 3px 3px 1px 1px; }
 .bars .b small { overflow: visible; }
-.alt .bars .b i { background: var(--accent-2, #3ff0a8); opacity: .8; }
+.alt .bars .b i { background: #B2B2B2; }
 .kpis .kpi .d { font-size: 12px; margin-top: 2px; }
 .kpis .kpi .d.up { color: var(--warn, #e07a10); }
-.kpis .kpi .d.down { color: var(--ok, #12b26f); }
+.kpis .kpi .d.down { color: var(--ok); }
 .wd { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
-.wd div { border-radius: 8px; padding: 8px 2px; background: color-mix(in srgb, var(--accent, #12b26f) calc(var(--a) * 100%), transparent); font-size: 12px; }
+.wd div { border-radius: 8px; padding: 8px 2px; background: color-mix(in srgb, var(--accent) calc(var(--a) * 100%), transparent); font-size: 12px; }
 .wd b { display: block; font-size: 13px; }
 .cdots { display: flex; flex-wrap: wrap; gap: 10px; }
 .cdots span { display: flex; align-items: center; gap: 6px; font-size: 13px; }
@@ -371,7 +377,7 @@ pre.log { font-family: ui-monospace, Menlo, monospace; font-size: 12px; backgrou
 .progress.big { height: 12px; }
 .lvl-row.chg { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 /* camera */
-.cam { position: relative; aspect-ratio: 16 / 9; background: #050706; border-radius: 12px; overflow: hidden; cursor: pointer; border: 1px solid var(--border); }
+.cam { position: relative; aspect-ratio: 16 / 9; background: #080808; border-radius: 12px; overflow: hidden; cursor: pointer; border: 1px solid var(--border); }
 .cam.big { cursor: default; border-radius: 14px; }
 .cam img { width: 100%; height: 100%; object-fit: contain; display: block; opacity: 0; transition: opacity .25s; }
 .cam.live img { opacity: 1; }

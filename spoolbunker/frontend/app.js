@@ -1,20 +1,22 @@
 // SpoolBunker (voorheen Filamentvoorraad) — PWA zonder build-stap (vanilla JS, ES modules)
 
+import { LANG, LANGS, LOCALE, setLang, startAutoTranslate, t } from './i18n.js';
+
 // ================================================================== basis
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const nf = (n, d = 0) => (n ?? 0).toLocaleString('nl-NL', { minimumFractionDigits: d, maximumFractionDigits: d });
+const nf = (n, d = 0) => (n ?? 0).toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
 const g = (n) => `${nf(Math.round(n ?? 0))} g`;
 const eur = (n) => (n === null || n === undefined ? '—' : `€ ${nf(n, 2)}`);
 const num = (v) => (v === '' || v === null || v === undefined ? null : Number(String(v).replace(',', '.')));
-const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' }) : '—');
+const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' }) : '—');
 const ago = (iso) => {
   if (!iso) return '';
   const s = (Date.now() - new Date(iso)) / 1000;
-  if (s < 60) return 'zojuist';
-  if (s < 3600) return `${Math.floor(s / 60)} min geleden`;
-  if (s < 86400) return `${Math.floor(s / 3600)} uur geleden`;
+  if (s < 60) return t('zojuist');
+  if (s < 3600) return t(`${Math.floor(s / 60)} min geleden`);
+  if (s < 86400) return t(`${Math.floor(s / 3600)} uur geleden`);
   return fmtDate(iso);
 };
 const LEVEL = { viewer: 1, editor: 2, admin: 3 };
@@ -296,6 +298,9 @@ async function render() {
   if (!state.me) {
     try {
       [state.me, state.meta] = await Promise.all([api('/auth/me'), api('/meta')]);
+      // taal van de gebruiker (op al zijn apparaten gelijk)
+      const ul = state.me?.prefs?.lang;
+      if (ul && LANGS[ul] && ul !== LANG) { setLang(ul); location.reload(); return; }
       pollUnread();
       clearInterval(render._poll);
       render._poll = setInterval(pollUnread, 30000);
@@ -342,7 +347,7 @@ function bindLicenseForm(el, onDone) {
   $('#licf', el)?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const st = await run(() => api('/license', { body: { code: e.target.code.value } }));
-    toast(`Licentie geactiveerd: ${st.plan_nl}${st.expires ? ` tot ${new Date(st.expires).toLocaleDateString('nl-NL')}` : ''}`);
+    toast(`Licentie geactiveerd: ${st.plan_nl}${st.expires ? ` tot ${new Date(st.expires).toLocaleDateString(LOCALE)}` : ''}`);
     state.meta = await api('/meta');
     onDone();
   });
@@ -388,7 +393,7 @@ async function viewKoppel(params) {
   const code = params.get('c') || '';
   let info = { valid: false };
   try { info = await api(`/federation/v1/invite-check?c=${encodeURIComponent(code)}`); } catch (e) { info = { valid: false, error: e.message }; }
-  const until = info.expires_at ? new Date(info.expires_at).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) : '';
+  const until = info.expires_at ? new Date(info.expires_at).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) : '';
   $('#view').innerHTML = `
     <div class="card stack login" style="padding:22px">
       <div class="row" style="margin-bottom:6px"><img src="icons/icon.svg" alt="" style="width:52px;height:52px;border-radius:14px"><div><h1>Spool<span class="mates">Bunker</span></h1><div class="small muted">Uitnodiging om te koppelen</div></div></div>
@@ -411,6 +416,16 @@ async function viewKoppel(params) {
 }
 
 // ================================================================== login
+// taalkeuze (Nederlands, Engels, Duits, Pools)
+const langSelect = (id) => `<select id="${id}" aria-label="Taal / Language">${Object.entries(LANGS).map(([k, v]) => `<option value="${k}" ${k === LANG ? 'selected' : ''}>${v}</option>`).join('')}</select>`;
+function bindLangSelect(sel, save) {
+  sel?.addEventListener('change', async () => {
+    setLang(sel.value);
+    if (save && state.me?.id) await api('/auth/me/view', { method: 'PUT', body: { key: 'lang', value: sel.value } }).catch(() => {});
+    location.reload();
+  });
+}
+
 function viewLogin() {
   $('#sidebar').innerHTML = '';
   $('#bottomnav').classList.add('hidden');
@@ -422,7 +437,9 @@ function viewLogin() {
       <label class="field"><span>Gebruikersnaam</span><input type="text" name="username" autocomplete="username" required autofocus></label>
       <label class="field"><span>Wachtwoord</span><input type="password" name="password" autocomplete="current-password" required></label>
       <button class="btn grad block" style="min-height:48px">Inloggen</button>
+      ${langSelect('loginlang')}
     </form>`;
+  bindLangSelect($('#loginlang'), false);
   $('#login').addEventListener('submit', async (e) => {
     e.preventDefault();
     let r = await run(() => api('/auth/login', { body: formData(e.target) }));
@@ -630,7 +647,7 @@ VIEWS[''] = async (view) => {
     on('uitgeleend') ? api('/loans').catch(() => []) : [],
   ]);
   const totalG = s.per_material.reduce((a, m) => a + m.grams, 0) || 1;
-  const palette = ['#12b26f', '#3ff0a8', '#e07a10', '#f5b301', '#e0352b', '#d946ef', '#84cc16', '#a16207'];
+  const palette = ['#18800C', '#B2B2B2', '#e07a10', '#f5b301', '#e0352b', '#d946ef', '#6b6b6b', '#a16207'];
   const TILE = {
     rollen: () => `<a href="#/voorraad" class="card stat hero">${icon('spool')}<div class="v num">${s.spools_total}</div><div class="l">rollen · ${s.spools_new} nieuw, ${s.spools_open} open</div></a>`,
     kg: () => `<div class="card stat">${icon('weight')}<div class="v num">${nf(s.remaining_kg, 1)} kg</div><div class="l">filament op voorraad</div></div>`,
@@ -1167,7 +1184,7 @@ async function loanSheet(target, done, direction = 'out') {
   const sh = sheet(`${head(direction === 'out' ? 'Uitlenen' : 'Lenen van iemand', target.label ? esc(target.label) : '')}
     <form class="stack" id="lf">
       ${target.label ? '' : '<label class="field"><span>Wat</span><input type="text" name="label" required placeholder="bv. Rol PETG zwart"></label>'}
-      <label class="field"><span>${direction === 'out' ? 'Aan wie' : 'Van wie'}</span><input type="text" name="person" required list="frl" placeholder="naam"><datalist id="frl">${friends.map((f) => `<option value="${esc(f.name)}">`).join('')}</datalist></label>
+      <label class="field"><span>${direction === 'out' ? 'Aan wie' : 'Van wie'}</span><input type="text" name="person" required list="frl" placeholder="naam"><datalist id="frl">${friends.map((f) => `<option value="${esc(f.name)}">`).join('')}</datalist>${friends.length && direction === 'out' ? '<span class="hint">Kies je een gekoppelde vriend, dan komt het ook in zijn SpoolBunker te staan.</span>' : ''}</label>
       <div class="two"><label class="field"><span>Terug vóór</span><input type="date" name="due_at" value="${direction === 'out' ? due : ''}"></label>
       <label class="field"><span>Aantal</span><input type="number" name="quantity" value="1" step="any"></label></div>
       <label class="field"><span>Notitie</span><input type="text" name="note"></label>
@@ -1175,8 +1192,9 @@ async function loanSheet(target, done, direction = 'out') {
   $('#lf', sh.body).onsubmit = async (e) => {
     e.preventDefault();
     const d = formData(e.target);
-    const fr = friends.find((f) => f.name === d.person);
-    await run(() => api('/loans', { body: { ...target, ...d, direction, friend_id: fr?.id || null, due_at: d.due_at ? `${d.due_at}T12:00:00` : null } }), 'Opgeslagen');
+    const fr = friends.find((f) => f.name.toLowerCase() === (d.person || '').trim().toLowerCase());
+    const res = await run(() => api('/loans', { body: { ...target, ...d, direction, friend_id: fr?.id || null, due_at: d.due_at ? `${d.due_at}T12:00:00` : null } }));
+    toast(fr && direction === 'out' ? (res.synced === false ? `Opgeslagen. ${fr.name} is nu niet bereikbaar; het wordt later doorgegeven.` : `Opgeslagen; staat ook bij ${fr.name} als geleend`) : 'Opgeslagen');
     sh.close(); done();
   };
 }
@@ -1203,8 +1221,8 @@ async function openSpool(id, onChange = () => {}) {
         <div class="bar thick"><i style="width:${Math.max(2, Math.min(100, s.remaining_pct))}%"></i></div>
         <div class="small muted" style="margin-top:8px">${icon('pin').replace('class="ic"', 'class="ic" style="display:inline-block;vertical-align:-5px;transform:scale(.75)"')} ${esc(s.location?.path || 'Geen locatie')}</div>
       </div>
-      ${s.loan ? `<div class="card row" style="margin-top:10px;border-color:var(--warn)">${icon('hand')}<div class="grow"><b>${s.loan.direction === 'out' ? `Uitgeleend aan ${esc(s.loan.person)}` : `Geleend van ${esc(s.loan.person)}`}</b><div class="small muted">${s.loan.due_at ? `terug vóór ${new Date(s.loan.due_at).toLocaleDateString('nl-NL')}` : ''}</div></div>${ed ? `<button class="btn sm" id="loanret">Terug</button>` : ''}</div>` : ''}
-      ${(s.reservations || []).map((r) => `<div class="card row" style="margin-top:10px">${icon('lock')}<div class="grow"><b>Gereserveerd: ${esc(r.project)}</b><div class="small muted">${esc(r.by || '')}${r.grams ? ` · ${g(r.grams)}` : ''}${r.until ? ` · tot ${new Date(r.until).toLocaleDateString('nl-NL')}` : ''}</div></div>${ed ? `<button class="btn sm ghost" data-unres="${r.id}">Vrijgeven</button>` : ''}</div>`).join('')}
+      ${s.loan ? `<div class="card row" style="margin-top:10px;border-color:var(--warn)">${icon('hand')}<div class="grow"><b>${s.loan.direction === 'out' ? `Uitgeleend aan ${esc(s.loan.person)}` : `Geleend van ${esc(s.loan.person)}`}</b><div class="small muted">${s.loan.due_at ? `terug vóór ${new Date(s.loan.due_at).toLocaleDateString(LOCALE)}` : ''}</div></div>${ed ? `<button class="btn sm" id="loanret">Terug</button>` : ''}</div>` : ''}
+      ${(s.reservations || []).map((r) => `<div class="card row" style="margin-top:10px">${icon('lock')}<div class="grow"><b>Gereserveerd: ${esc(r.project)}</b><div class="small muted">${esc(r.by || '')}${r.grams ? ` · ${g(r.grams)}` : ''}${r.until ? ` · tot ${new Date(r.until).toLocaleDateString(LOCALE)}` : ''}</div></div>${ed ? `<button class="btn sm ghost" data-unres="${r.id}">Vrijgeven</button>` : ''}</div>`).join('')}
       ${s.open_days != null && s.open_days > (state.meta.open_warn_days || 90) ? `<div class="card small warn-t" style="margin-top:10px">${icon('alert')} Deze rol is al ${s.open_days} dagen open. Gebruik hem eerst, of droog hem als het vochtgevoelig materiaal is.</div>` : ''}
       ${f.rating || f.print_notes || f.print_speed ? `<div class="card small" style="margin-top:10px">${f.rating ? `${stars(f.rating, false, 'sm')} ` : ''}${f.print_speed ? `<span class="pill">${esc(f.print_speed)}</span> ` : ''}${f.nozzle_temp ? `<span class="pill">${f.nozzle_temp}°C</span>` : ''}${f.print_notes ? `<div style="margin-top:6px">${esc(f.print_notes)}</div>` : ''}</div>` : ''}
       ${ed ? `
@@ -1859,12 +1877,12 @@ VIEWS.printers = async (view, params) => {
 // tijd als 14:35, met 'morgen'/'za' als het niet vandaag is
 function clockTime(iso, future = false) {
   const d = new Date(iso), now = new Date();
-  const t = d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+  const t = d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
   const days = Math.round((new Date(d.toDateString()) - new Date(now.toDateString())) / 86400000);
   if (days === 0) return t;
   if (days === 1 && future) return `morgen ${t}`;
   if (days === -1) return `gisteren ${t}`;
-  return `${d.toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' })} ${t}`;
+  return `${d.toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' })} ${t}`;
 }
 const durTxt = (min) => (min == null ? '—' : min >= 60 ? `${Math.floor(min / 60)}u ${String(min % 60).padStart(2, '0')}m` : `${min} min`);
 
@@ -1875,8 +1893,8 @@ async function printerDetail(p, onChange = () => {}) {
   const draw = async () => {
     const [st, jobs] = await Promise.all([api(`/printers/${p.id}/stats?days=${days}`), api(`/printers/${p.id}/jobs?limit=40`)]);
     const c = st.counters;
-    const buckets = st.days.map((d) => { const x = new Date(d); return { key: d, label: days <= 14 ? x.toLocaleDateString('nl-NL', { weekday: 'short' }) : `${x.getDate()}/${x.getMonth() + 1}` }; });
-    sh.body.innerHTML = `${head(`${esc(p.name)}`, `${esc(p.model || '')}${c.since ? ` · geteld sinds ${new Date(c.since).toLocaleDateString('nl-NL')}` : ''}`)}
+    const buckets = st.days.map((d) => { const x = new Date(d); return { key: d, label: days <= 14 ? x.toLocaleDateString(LOCALE, { weekday: 'short' }) : `${x.getDate()}/${x.getMonth() + 1}` }; });
+    sh.body.innerHTML = `${head(`${esc(p.name)}`, `${esc(p.model || '')}${c.since ? ` · geteld sinds ${new Date(c.since).toLocaleDateString(LOCALE)}` : ''}`)}
       <div class="pstats">
         <div><b>${nf(c.print_hours, 1)} u</b><span>printuren totaal${c.base_print_hours ? ' (incl. beginstand)' : ''}</span></div>
         <div><b>${nf(c.online_hours, 1)} u</b><span>aan (verbonden)</span></div>
@@ -2285,7 +2303,7 @@ VIEWS.vrienden = async (view, params) => {
     $('#if', sh.body).onsubmit = async (e) => {
       e.preventDefault();
       const res = await run(() => api('/friends/invite', { body: { label: e.target.label.value || null, scope: getScope() } }));
-      const until = new Date(res.expires_at).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+      const until = new Date(res.expires_at).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
       const text = `Hoi! Ik wil mijn 3D-printvoorraad met je delen in SpoolBunker. Klik vóór ${until} op deze link om te koppelen:\n${res.link}\n\n(Lukt de link niet? Vul bij Vrienden → Vriend koppelen in: adres ${res.url} en code ${res.code})`;
       $('.sheet-body', sh.el).innerHTML = `${head('Uitnodiging klaar', `Geldig tot ${until} (1 uur), één keer te gebruiken`)}
         <div class="card stack" style="text-align:center">
@@ -2640,7 +2658,7 @@ async function inkoopGroups(el, params) {
     ${ed ? `<button class="btn grad" id="gnew" style="margin-bottom:12px">${icon('plus')} Nieuwe groepsbestelling</button>` : ''}
     <div class="card list pad0">${groups.map((g) => `
       <div class="item click" data-gid="${g.id}"><span class="thumb" style="width:36px;height:36px">${icon('users')}</span>
-        <div class="grow"><b>${esc(g.title)}</b><div class="small muted">${esc(g.shop || '')} · ${g.per_person.length} deelnemer(s) · ${eur(g.total)}${g.deadline ? ` · sluit ${new Date(g.deadline).toLocaleDateString('nl-NL')}` : ''}</div></div>
+        <div class="grow"><b>${esc(g.title)}</b><div class="small muted">${esc(g.shop || '')} · ${g.per_person.length} deelnemer(s) · ${eur(g.total)}${g.deadline ? ` · sluit ${new Date(g.deadline).toLocaleDateString(LOCALE)}` : ''}</div></div>
         <span class="badge ${g.status === 'open' ? 'ok' : ''}">${g.status}</span></div>`).join('') || '<div class="empty">Nog geen groepsbestellingen</div>'}</div>
     ${fr.friends.length ? `<h2>Bij vrienden</h2><div id="fg" class="stack"><button class="btn" id="fgload">${icon('refresh')} Open groepsbestellingen van vrienden ophalen</button></div>` : ''}`;
   $$('[data-gid]', el).forEach((r) => (r.onclick = () => openGroupOrder(groups.find((g) => g.id === Number(r.dataset.gid)), () => inkoopGroups(el, new URLSearchParams()))));
@@ -2650,7 +2668,7 @@ async function inkoopGroups(el, params) {
     const parts = await Promise.all(fr.friends.map(async (f) => { try { return { f, list: await api(`/friends/${f.id}/group-orders`) }; } catch (e) { return { f, err: e.message }; } }));
     $('#fg', el).innerHTML = parts.map((p) => p.err ? `<div class="small muted">${esc(p.f.name)}: ${esc(p.err)}</div>` : p.list.map((g) => `
       <div class="card stack"><div class="row"><b class="grow">${esc(g.title)}</b><span class="small muted">${esc(p.f.name)}</span></div>
-      <div class="small muted">${esc(g.shop || '')} · ${g.per_person.length} deelnemer(s)${g.deadline ? ` · sluit ${new Date(g.deadline).toLocaleDateString('nl-NL')}` : ''}${g.shipping_incl ? ` · verzending ${eur(g.shipping_incl)} (gedeeld)` : ''}</div>
+      <div class="small muted">${esc(g.shop || '')} · ${g.per_person.length} deelnemer(s)${g.deadline ? ` · sluit ${new Date(g.deadline).toLocaleDateString(LOCALE)}` : ''}${g.shipping_incl ? ` · verzending ${eur(g.shipping_incl)} (gedeeld)` : ''}</div>
       ${ed ? `<button class="btn sm" data-join="${p.f.id}|${g.uid}">${icon('plus')} Meedoen</button>` : ''}</div>`).join('')).join('') || '<div class="small muted">Geen open groepsbestellingen bij vrienden</div>';
     $$('[data-join]', el).forEach((b) => (b.onclick = () => {
       const [fid, uid] = b.dataset.join.split('|');
@@ -2691,7 +2709,7 @@ function openGroupOrder(g, onChange) {
   const sh = sheet('');
   const draw = () => {
     const text = `${g.title}${g.shop ? ` (${g.shop})` : ''}\n${g.per_person.map((p) => `• ${p.person}: ${eur(p.total)}${p.paid ? ' ✅ betaald' : ''}`).join('\n')}\nTotaal ${eur(g.total)} (verzending/korting naar verhouding verdeeld)`;
-    sh.body.innerHTML = `${head(esc(g.title), `${esc(g.shop || '')} · ${g.status}${g.deadline ? ` · sluit ${new Date(g.deadline).toLocaleDateString('nl-NL')}` : ''}`)}
+    sh.body.innerHTML = `${head(esc(g.title), `${esc(g.shop || '')} · ${g.status}${g.deadline ? ` · sluit ${new Date(g.deadline).toLocaleDateString(LOCALE)}` : ''}`)}
       <div class="kpis"><div class="card kpi"><b>${eur(g.goods_total)}</b><span>producten</span></div><div class="card kpi"><b>${eur((g.shipping_incl || 0) - (g.discount_incl || 0))}</b><span>verzending − korting</span></div><div class="card kpi"><b>${eur(g.total)}</b><span>totaal</span></div></div>
       <h2>Per persoon</h2>
       <div class="card list pad0">${g.per_person.map((p) => `<div class="item"><b class="grow">${esc(p.person)}</b><span class="small muted">${eur(p.goods)} + ${eur(p.share)}</span><b>${eur(p.total)}</b>${ed ? `<button class="btn sm ${p.paid ? 'primary' : ''}" data-paid="${esc(p.person)}">${p.paid ? '✓ betaald' : 'betaald?'}</button>` : ''}</div>`).join('') || '<div class="empty">Nog niemand</div>'}</div>
@@ -2714,22 +2732,45 @@ function openGroupOrder(g, onChange) {
 }
 
 // ================================================================== uitlenen / lenen
-VIEWS.uitlenen = async (view) => {
+VIEWS.uitlenen = async (view, params) => {
   const ed = can('editor');
-  const [open, all] = await Promise.all([api('/loans'), api('/loans?open_only=false')]);
+  const [open, all, reqs, sales] = await Promise.all([api('/loans'), api('/loans?open_only=false'), api('/friend-requests').catch(() => []), api('/sales').catch(() => [])]);
   const done = all.filter((l) => l.returned_at).slice(0, 20);
-  const row = (l) => `<div class="item">${l.color_hex ? swatchHtml(l) : `<span class="thumb" style="width:26px;height:26px">${icon('hand')}</span>`}
-    <div class="grow" style="min-width:0"><b>${esc(l.label)}</b><div class="small muted">${l.direction === 'out' ? `uitgeleend aan <b>${esc(l.person)}</b>` : `geleend van <b>${esc(l.person)}</b>`}${l.quantity !== 1 ? ` · ${nf(l.quantity)}×` : ''} · sinds ${new Date(l.created_at).toLocaleDateString('nl-NL')}${l.due_at && !l.returned_at ? ` · terug vóór ${new Date(l.due_at).toLocaleDateString('nl-NL')}` : ''}${l.returned_at ? ` · terug op ${new Date(l.returned_at).toLocaleDateString('nl-NL')}` : ''}${l.note ? ` · ${esc(l.note)}` : ''}</div></div>
+  const dt = (d) => new Date(d).toLocaleDateString(LOCALE);
+  const sw = (hex, ic = 'hand') => (hex ? swatchHtml({ color_hex: hex }) : `<span class="thumb" style="width:26px;height:26px">${icon(ic)}</span>`);
+  const row = (l) => `<div class="item">${sw(l.color_hex)}
+    <div class="grow" style="min-width:0"><b>${esc(l.label)}</b><div class="small muted">${l.direction === 'out' ? `uitgeleend aan <b>${esc(l.person)}</b>` : `geleend van <b>${esc(l.person)}</b>`}${l.quantity !== 1 ? ` · ${nf(l.quantity)}×` : ''} · sinds ${dt(l.created_at)}${l.due_at && !l.returned_at ? ` · terug vóór ${dt(l.due_at)}` : ''}${l.returned_at ? ` · terug op ${dt(l.returned_at)}` : ''}${l.note ? ` · ${esc(l.note)}` : ''}</div></div>
+    ${l.friend_id ? `<span class="pill" title="${l.synced === false ? 'Nog niet bij je vriend bijgewerkt' : 'Gekoppelde vriend: staat ook in zijn app'}">${icon('users')}${l.synced === false ? ' !' : ''}</span>` : ''}
     ${l.overdue ? '<span class="pill warn">te laat</span>' : ''}${ed && !l.returned_at ? `<button class="btn sm" data-ret="${l.id}">Terug</button>` : ''}</div>`;
+  const STATUS = { open: ['warn', 'wacht op antwoord'], uitgeleend: ['ok', 'uitgeleend'], verkocht: ['ok', 'verkocht'], afgewezen: ['', 'afgewezen'] };
+  const reqIn = reqs.filter((r) => r.direction === 'in' && r.status === 'open');
+  const reqOut = reqs.filter((r) => r.direction === 'out').slice(0, 8);
+  const salesOut = sales.filter((x) => x.direction === 'out');
+  const salesIn = sales.filter((x) => x.direction === 'in');
   view.innerHTML = `
     ${ed ? `<div class="row wrap" style="margin-bottom:12px"><button class="btn grad" id="lout">${icon('hand')} Iets uitlenen</button><button class="btn" id="lin">${icon('plus')} Iets geleend</button></div>
-      <div class="small muted" style="margin-bottom:10px">Een rol uitlenen kan ook vanuit de rol zelf. Na de afgesproken datum krijg je een herinnering.</div>` : ''}
+      <div class="small muted" style="margin-bottom:10px">Een rol uitlenen kan ook vanuit de rol zelf. Leen je uit aan een gekoppelde vriend, dan staat het bij hem automatisch als geleend. Na de afgesproken datum krijg je een herinnering.</div>` : ''}
+    ${reqIn.length ? `<h2>Verzoeken van vrienden (${reqIn.length})</h2><div class="card list pad0">${reqIn.map((r) => `
+      <div class="item click" data-req="${r.id}">${sw(r.color_hex, 'bell')}<div class="grow" style="min-width:0"><b>${esc(r.label)}</b>
+        <div class="small muted">${esc(r.from_user || r.friend)} (${esc(r.friend)}) vraagt ${nf(r.quantity)}× · ${ago(r.created_at)}${r.message ? ` · “${esc(r.message)}”` : ''}</div></div>
+        <span class="btn sm grad">Beantwoorden</span></div>`).join('')}</div>` : ''}
     <h2>Uitgeleend (${open.filter((l) => l.direction === 'out').length})</h2>
     <div class="card list pad0">${open.filter((l) => l.direction === 'out').map(row).join('') || '<div class="empty">Niets uitgeleend</div>'}</div>
     <h2>Geleend van anderen (${open.filter((l) => l.direction === 'in').length})</h2>
     <div class="card list pad0">${open.filter((l) => l.direction === 'in').map(row).join('') || '<div class="empty">Niets geleend</div>'}</div>
+    ${salesOut.length ? `<h2>Verkocht, wacht op betaling (${salesOut.length})</h2><div class="card list pad0">${salesOut.map((x) => `
+      <div class="item">${sw(x.color_hex, 'cart')}<div class="grow" style="min-width:0"><b>${esc(x.label)}</b><div class="small muted">verkocht aan <b>${esc(x.person)}</b> · ${dt(x.created_at)}</div></div>
+        <b>${x.price_incl != null ? eur(x.price_incl) : ''}</b>${ed ? `<button class="btn sm" data-paid="${x.id}">Betaald</button>` : ''}</div>`).join('')}</div>` : ''}
+    ${salesIn.length ? `<h2>Gekocht van vrienden, nog te betalen (${salesIn.length})</h2><div class="card list pad0">${salesIn.map((x) => `
+      <div class="item">${sw(x.color_hex, 'cart')}<div class="grow" style="min-width:0"><b>${esc(x.label)}</b><div class="small muted">van <b>${esc(x.person)}</b> · ${dt(x.created_at)} · staat in je voorraad</div></div>
+        <b>${x.price_incl != null ? eur(x.price_incl) : ''}</b></div>`).join('')}</div>` : ''}
+    ${reqOut.length ? `<h2>Mijn verzoeken</h2><div class="card list pad0">${reqOut.map((r) => `
+      <div class="item">${sw(r.color_hex, 'send')}<div class="grow" style="min-width:0"><b>${esc(r.label)}</b><div class="small muted">aan ${esc(r.friend)} · ${ago(r.created_at)}${r.answer ? ` · “${esc(r.answer)}”` : ''}</div></div>
+        <span class="pill ${STATUS[r.status]?.[0] || ''}">${STATUS[r.status]?.[1] || esc(r.status)}</span></div>`).join('')}</div>` : ''}
     ${done.length ? `<h2>Teruggebracht</h2><div class="card list pad0">${done.map(row).join('')}</div>` : ''}`;
-  $$('[data-ret]', view).forEach((b) => (b.onclick = async () => { await run(() => api(`/loans/${b.dataset.ret}/return`, { method: 'POST' }), 'Teruggebracht'); render(); }));
+  $$('[data-ret]', view).forEach((b) => (b.onclick = async () => { const r = await run(() => api(`/loans/${b.dataset.ret}/return`, { method: 'POST' })); toast(r.synced === false ? 'Teruggebracht. Je vriend is niet bereikbaar; zijn overzicht wordt niet bijgewerkt.' : 'Teruggebracht', r.synced === false); render(); }));
+  $$('[data-paid]', view).forEach((b) => (b.onclick = async () => { if (!(await confirmBox('Is deze verkoop betaald? De rol verdwijnt dan uit je voorraad (archief).'))) return; const r = await run(() => api(`/sales/${b.dataset.paid}/paid`, { body: { paid: true } })); toast(r.synced === false ? 'Betaald. Je vriend is niet bereikbaar om dit door te geven.' : 'Verkoop voldaan'); render(); }));
+  $$('[data-req]', view).forEach((r) => (r.onclick = () => decideRequest(Number(r.dataset.req), render)));
   $('#lout', view)?.addEventListener('click', async () => {
     const code = await scanSheet({ title: 'Welke rol leen je uit?', hint: 'Scan het label van de rol, of typ het rolnummer' });
     if (!code) return;
@@ -2739,7 +2780,65 @@ VIEWS.uitlenen = async (view) => {
     else loanSheet({ label: null }, render);
   });
   $('#lin', view)?.addEventListener('click', () => loanSheet({}, render, 'in'));
+  if (params?.get('request')) decideRequest(Number(params.get('request')), render);
 };
+
+// Verzoek van een vriend: uitlenen, verkopen of afwijzen
+async function decideRequest(id, done = () => {}) {
+  const r = await api(`/friend-requests/${id}`);
+  const ed = can('editor');
+  if (r.status !== 'open' || r.direction !== 'in') {
+    sheet(`${head(esc(r.label), `${esc(r.friend)}`)}<div class="card">Dit verzoek is al afgehandeld: <b>${esc(r.status)}</b>${r.decided_by ? ` door ${esc(r.decided_by)}` : ''}.</div>`);
+    return;
+  }
+  const want = Math.max(1, Math.round(r.quantity || 1));
+  const due = new Date(Date.now() + (state.meta.loan_default_days || 14) * 864e5).toISOString().slice(0, 10);
+  const firstPrice = r.spools.find((s) => s.price_incl != null)?.price_incl;
+  const sh = sheet(`${head(esc(r.label), `Verzoek van ${esc(r.from_user || r.friend)} (${esc(r.friend)}) · ${ago(r.created_at)}`)}
+    <div class="card stack">
+      <div><b>${nf(r.quantity)}×</b> gevraagd${r.message ? `<div class="muted" style="margin-top:4px">“${esc(r.message)}”</div>` : ''}${r.contact ? `<div class="small muted">Contact: ${esc(r.contact)}</div>` : ''}</div>
+    </div>
+    ${ed ? `<form class="stack" id="dq" style="margin-top:12px">
+      <div class="seg" id="dmode"><button type="button" data-m="loan" class="on">${icon('hand')} Uitlenen</button><button type="button" data-m="sale">${icon('cart')} Verkopen</button><button type="button" data-m="reject">Afwijzen</button></div>
+      <div id="dspools"><div class="small muted" style="margin:4px 0 6px">Welke rol(len) geef je mee? (oudste/aangebroken eerst)</div>
+        <div class="card list pad0">${r.spools.map((s, i) => `<label class="item"><input type="checkbox" name="sp" value="${s.id}" ${i < want ? 'checked' : ''} style="width:20px;height:20px">
+          <div class="grow"><b>#${s.id}</b> <span class="small muted">${g(s.remaining_weight)} · ${esc(s.status)}${s.location ? ` · ${esc(s.location)}` : ''}${s.spool_kind ? ` · ${esc(SPOOL_KIND_NL[s.spool_kind] || '')}` : ''}</span></div></label>`).join('') || '<div class="empty">Je hebt hier geen rollen meer van op voorraad</div>'}</div></div>
+      <label class="field" id="ddue"><span>Terug vóór</span><input type="date" name="due_at" value="${due}"></label>
+      <label class="field hidden" id="dprice"><span>Prijs per rol (incl. btw)</span><div class="input-eur"><input type="number" step="0.01" name="price_incl" value="${firstPrice ?? ''}"></div></label>
+      <label class="field"><span>Bericht aan ${esc(r.from_user || r.friend)} (optioneel)</span><input type="text" name="message" placeholder="bv. ligt klaar in de werkplaats"></label>
+      <button class="btn grad block" id="dgo">${icon('hand')} Uitlenen</button>
+      <div class="small muted" id="dhint">De rol staat bij jou als uitgeleend en bij ${esc(r.friend)} als geleend.</div>
+    </form>` : '<div class="muted">Alleen een gebruiker met bewerkrechten kan dit verzoek beantwoorden.</div>'}`);
+  if (!ed) return;
+  let mode = 'loan';
+  const TXT = {
+    loan: [`${icon('hand')} Uitlenen`, `De rol staat bij jou als uitgeleend en bij ${esc(r.friend)} als geleend.`],
+    sale: [`${icon('cart')} Verkopen`, `De rol komt in de voorraad van ${esc(r.friend)}. Bij jou staat hij als verkocht tot je aangeeft dat er betaald is.`],
+    reject: ['Afwijzen', `${esc(r.friend)} krijgt een melding, met je bericht.`],
+  };
+  const setMode = (m) => {
+    mode = m;
+    $$('#dmode [data-m]', sh.body).forEach((b) => b.classList.toggle('on', b.dataset.m === m));
+    $('#dspools', sh.body).classList.toggle('hidden', m === 'reject');
+    $('#ddue', sh.body).classList.toggle('hidden', m !== 'loan');
+    $('#dprice', sh.body).classList.toggle('hidden', m !== 'sale');
+    $('#dgo', sh.body).innerHTML = TXT[m][0];
+    $('#dgo', sh.body).classList.toggle('danger', m === 'reject');
+    $('#dgo', sh.body).classList.toggle('grad', m !== 'reject');
+    $('#dhint', sh.body).innerHTML = TXT[m][1];
+  };
+  $$('#dmode [data-m]', sh.body).forEach((b) => (b.onclick = () => setMode(b.dataset.m)));
+  $('#dq', sh.body).onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const spool_ids = $$('[name=sp]:checked', f).map((c) => Number(c.value));
+    if (mode !== 'reject' && !spool_ids.length) return toast('Kies minstens één rol', true);
+    if (mode === 'sale' && !num(f.price_incl.value) && !(await confirmBox('Geen prijs ingevuld. Toch verkopen?'))) return;
+    await run(() => api(`/friend-requests/${id}/decide`, { body: { decision: mode, spool_ids, due_at: f.due_at.value ? `${f.due_at.value}T12:00:00` : null, price_incl: num(f.price_incl.value), message: f.message.value || null } }),
+      { loan: 'Uitgeleend; staat ook bij je vriend', sale: 'Verkocht; de rol staat nu in de voorraad van je vriend', reject: 'Afgewezen' }[mode]);
+    sh.close(); done();
+  };
+}
 
 // ================================================================== statistieken
 VIEWS.statistieken = async (view, params) => {
@@ -2756,7 +2855,7 @@ VIEWS.statistieken = async (view, params) => {
   const pt = s.printer_totals;
   view.innerHTML = `
     <div class="chips" style="margin-bottom:6px">${P.map(([k, t]) => `<a class="chip ${k === per ? 'on' : ''}" href="#/statistieken?p=${k}">${t}</a>`).join('')}</div>
-    <div class="small muted" style="margin-bottom:12px">${new Date(s.start).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' })} t/m ${new Date(s.end).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
+    <div class="small muted" style="margin-bottom:12px">${new Date(s.start).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' })} t/m ${new Date(s.end).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' })}</div>
     <div class="kpis">
       <div class="card kpi"><b>${kg(s.total_usage_g)}</b><span>verbruikt</span>${delta}</div>
       <div class="card kpi"><b>${kg(s.avg_per_day_g)}</b><span>gemiddeld per dag${s.active_days != null ? ` · ${s.active_days} actieve dagen` : ''}</span></div>
@@ -2772,7 +2871,7 @@ VIEWS.statistieken = async (view, params) => {
       <div class="small muted">Ingekocht</div><div class="alt">${statBars(s.buckets, s.spend, (v) => `€${nf(v)}`)}</div></div>
     ${s.printers.length ? `<h2>Printen ${unitTxt}</h2><div class="card">${statBars(s.buckets, s.print_hours, (v) => `${nf(v, 1)}u`)}</div>
       <h2>Per printer</h2><div class="card list pad0">${s.printers.map((p) => `<a class="item click" href="#/printers?p=${p.id}"><span class="thumb" style="width:32px;height:32px">${icon('printer')}</span><div class="grow"><b>${esc(p.name)}</b> <span class="muted small">${esc(p.model || '')}</span><div class="small muted">${p.prints} prints · ${p.ok} gelukt · ${p.failed} mislukt · ${p.cancelled} gestopt${p.longest_min ? ` · langste ${Math.floor(p.longest_min / 60)}u${p.longest_min % 60}m` : ''}${p.grams ? ` · ${kg(p.grams)} (RFID)` : ''}</div></div><b>${nf(p.hours, 1)} u</b>${p.success_pct != null ? `<span class="pill ${p.success_pct >= 90 ? 'ok' : 'warn'}">${p.success_pct}%</span>` : ''}</a>`).join('')}</div>` : ''}
-    ${s.forecast.length ? `<h2>Wanneer is het op?</h2><div class="card list pad0">${s.forecast.map((f) => `<div class="item">${swatchHtml(f)}<div class="grow" style="min-width:0"><b>${esc(f.label)}</b><div class="small muted">${nf(f.per_day, 1)} g per dag · nog ${g(f.left_g)} · op rond ${new Date(f.empty_on).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })}</div></div><span class="pill ${f.days_left < 21 ? 'warn' : ''}">${f.days_left < 1 ? 'vandaag' : `±${f.days_left} d`}</span></div>`).join('')}</div>` : ''}
+    ${s.forecast.length ? `<h2>Wanneer is het op?</h2><div class="card list pad0">${s.forecast.map((f) => `<div class="item">${swatchHtml(f)}<div class="grow" style="min-width:0"><b>${esc(f.label)}</b><div class="small muted">${nf(f.per_day, 1)} g per dag · nog ${g(f.left_g)} · op rond ${new Date(f.empty_on).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' })}</div></div><span class="pill ${f.days_left < 21 ? 'warn' : ''}">${f.days_left < 1 ? 'vandaag' : `±${f.days_left} d`}</span></div>`).join('')}</div>` : ''}
     <h2>Meest gebruikt</h2><div class="card list pad0">${s.top_filaments.map((f, i) => `<div class="item"><span class="muted" style="width:18px">${i + 1}</span>${swatchHtml(f)}<b class="grow">${esc(f.label)}</b><span>${kg(f.grams)}</span></div>`).join('') || '<div class="empty">Geen verbruik in deze periode</div>'}</div>
     <div class="grid wide" style="margin-top:4px">
       <div><h2>Per materiaal</h2><div class="card stack">${hbars(s.by_material)}</div></div>
@@ -2854,7 +2953,7 @@ const matchWord = (d) => (d < 5 ? 'vrijwel gelijk' : d < 12 ? 'erg dichtbij' : d
 
 VIEWS.kleur = async (view) => {
   const [fils, fr] = await Promise.all([api('/filaments'), api('/friends').catch(() => ({ friends: [] }))]);
-  let color = localStorage.getItem('fv_color_q') || '#2ee59d';
+  let color = localStorage.getItem('fv_color_q') || '#18800C';
   let friendStock = null;
   view.innerHTML = `
     <div class="card stack">
@@ -3137,7 +3236,7 @@ const SETTINGS_TABS = {
       </div>
       ${st.id ? `<div class="card list pad0" style="margin-top:12px">
         ${row('Pakket', esc(st.plan_nl || ''))}${row('Op naam van', esc(st.holder || ''))}${row('E-mail', esc(st.email || ''))}
-        ${row('Geldig tot', st.expires ? `${new Date(st.expires).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })}${st.days_left != null && st.days_left >= 0 ? ` (nog ${st.days_left} dagen)` : ''}` : 'altijd')}
+        ${row('Geldig tot', st.expires ? `${new Date(st.expires).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })}${st.days_left != null && st.days_left >= 0 ? ` (nog ${st.days_left} dagen)` : ''}` : 'altijd')}
         ${row('Functies', (st.features || []).includes('*') ? 'alles' : esc((st.features || []).join(', ')))}
         ${row('Licentienummer', `<span class="code">${esc(st.id)}</span>`)}
         ${row('Laatste online controle', st.last_online ? fmtDate(st.last_online) : '—')}
@@ -3162,7 +3261,7 @@ const SETTINGS_TABS = {
     const items = await api('/trash');
     const kinds = { spool: 'Rol', filament: 'Filament', item: 'Artikel', location: 'Locatie' };
     el.innerHTML = `<div class="small muted" style="margin-bottom:10px">Verwijderde rollen, filamenten, artikelen en locaties blijven 30 dagen bewaard.</div>
-      <div class="card list pad0">${items.map((t) => `<div class="item"><span class="thumb" style="width:30px;height:30px">${icon('trash')}</span><div class="grow" style="min-width:0"><b>${esc(t.label)}</b><div class="small muted">${kinds[t.kind] || t.kind} · verwijderd ${fmtDate(t.deleted_at)}${t.deleted_by ? ` door ${esc(t.deleted_by)}` : ''} · tot ${new Date(t.expires_at).toLocaleDateString('nl-NL')}</div></div><button class="btn sm" data-rs="${t.id}">Terugzetten</button>${can('admin') ? `<button class="icon-btn sm" data-pg="${t.id}" title="Definitief verwijderen">✕</button>` : ''}</div>`).join('') || '<div class="empty">De prullenbak is leeg</div>'}</div>`;
+      <div class="card list pad0">${items.map((t) => `<div class="item"><span class="thumb" style="width:30px;height:30px">${icon('trash')}</span><div class="grow" style="min-width:0"><b>${esc(t.label)}</b><div class="small muted">${kinds[t.kind] || t.kind} · verwijderd ${fmtDate(t.deleted_at)}${t.deleted_by ? ` door ${esc(t.deleted_by)}` : ''} · tot ${new Date(t.expires_at).toLocaleDateString(LOCALE)}</div></div><button class="btn sm" data-rs="${t.id}">Terugzetten</button>${can('admin') ? `<button class="icon-btn sm" data-pg="${t.id}" title="Definitief verwijderen">✕</button>` : ''}</div>`).join('') || '<div class="empty">De prullenbak is leeg</div>'}</div>`;
     $$('[data-rs]', el).forEach((b) => (b.onclick = async () => { await run(() => api(`/trash/${b.dataset.rs}/restore`, { method: 'POST' }), 'Teruggezet'); SETTINGS_TABS.prullenbak(el); }));
     $$('[data-pg]', el).forEach((b) => (b.onclick = async () => { if (await confirmBox('Definitief verwijderen?')) { await run(() => api(`/trash/${b.dataset.pg}`, { method: 'DELETE' })); SETTINGS_TABS.prullenbak(el); } }));
   },
@@ -3263,9 +3362,12 @@ const SETTINGS_TABS = {
         : `<div class="two"><input type="password" name="current_password" placeholder="Huidig wachtwoord" required><input type="password" name="new_password" placeholder="Nieuw wachtwoord (min. 8)" required minlength="8"></div>`}
         <button class="btn">Wachtwoord wijzigen</button>
       </form>
+      <div class="card stack" style="margin-top:12px"><b>Taal</b>${langSelect('acclang')}
+        <div class="small muted">Menu, knoppen en de meeste vaste teksten zijn vertaald; de overige schermen volgen in volgende versies.</div></div>
       <div id="tfa" style="margin-top:12px"></div>
       <div id="pushbox" style="margin-top:12px"></div>
       <div class="card" style="margin-top:12px"><a href="#" data-logout class="btn block">${icon('logout')} Uitloggen</a></div>`;
+    bindLangSelect($('#acclang', el), true);
     if (!INGRESS) twoFactorBox($('#tfa', el));
     pushBox($('#pushbox', el));
     $('#pw', el).onsubmit = async (e) => {
@@ -3528,4 +3630,5 @@ window.addEventListener('hashchange', () => { $$('#sheet-root .backdrop').forEac
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pollUnread(); });
 if ('serviceWorker' in navigator && !INGRESS) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (INGRESS) document.documentElement.classList.add('ingress');
+startAutoTranslate();
 render();

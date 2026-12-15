@@ -220,8 +220,8 @@ def loan_out(db: Session, ln: Loan) -> dict:
     return {"id": ln.id, "direction": ln.direction, "spool_id": ln.spool_id, "item_id": ln.item_id, "label": ln.label,
             "person": ln.person, "friend_id": ln.friend_id, "quantity": ln.quantity, "due_at": _iso(ln.due_at),
             "returned_at": _iso(ln.returned_at), "note": ln.note, "created_by": ln.created_by,
-            "created_at": _iso(ln.created_at), "overdue": overdue,
-            "color_hex": (db.get(Spool, ln.spool_id).filament.color_hex if ln.spool_id and db.get(Spool, ln.spool_id) else None)}
+            "created_at": _iso(ln.created_at), "overdue": overdue, "remote": bool(ln.remote_uid), "synced": ln.synced,
+            "color_hex": ln.color_hex or (db.get(Spool, ln.spool_id).filament.color_hex if ln.spool_id and db.get(Spool, ln.spool_id) else None)}
 
 
 @router.get("/loans")
@@ -248,12 +248,18 @@ def add_loan(body: LoanIn, p: Principal = Depends(editor), db: Session = Depends
     ln = Loan(direction="in" if body.direction == "in" else "out", spool_id=body.spool_id, item_id=body.item_id,
               label=label[:200], person=body.person.strip(), friend_id=body.friend_id, quantity=body.quantity,
               due_at=due, note=body.note, created_by=p.name)
+    if ln.friend_id and ln.spool_id:
+        ln.color_hex = db.get(Spool, ln.spool_id).filament.color_hex
     db.add(ln)
     db.commit()
     audit.log(db, p.name, "uitgeleend" if ln.direction == "out" else "geleend", "loan", ln.id, f"{label} – {ln.person}")
     if ln.spool_id:
         events.spool_changed(ln.spool_id)
-    return loan_out(db, ln)
+    out = loan_out(db, ln)
+    if ln.friend_id and ln.direction == "out":
+        from .. import trade
+        out["synced"] = trade.push_loan(db, ln)   # bij de vriend als 'geleend van' zetten
+    return out
 
 
 @router.post("/loans/{lid}/return")
@@ -264,7 +270,11 @@ def return_loan(lid: int, p: Principal = Depends(editor), db: Session = Depends(
     audit.log(db, p.name, "teruggebracht", "loan", ln.id, f"{ln.label} – {ln.person}")
     if ln.spool_id:
         events.spool_changed(ln.spool_id)
-    return loan_out(db, ln)
+    out = loan_out(db, ln)
+    if ln.friend_id and ln.remote_uid:
+        from .. import trade
+        out["synced"] = trade.push_return(db, ln, p.name)
+    return out
 
 
 @router.delete("/loans/{lid}")
