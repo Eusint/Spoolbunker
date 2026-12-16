@@ -1,5 +1,6 @@
 """Fabrikanten, filamenten (catalogus), locaties en metadata."""
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -9,6 +10,7 @@ from ..auth import Principal, require
 from ..db import get_db
 from ..models import Filament, Location, Manufacturer, Spool
 from ..schemas import FilamentIn, LocationIn, ManufacturerIn, PriceCalcIn
+from ..config import settings as cfg
 from ..version import __version__
 
 router = APIRouter(prefix="/api", tags=["catalogus"])
@@ -36,7 +38,8 @@ def meta(_: Principal = Depends(viewer), db: Session = Depends(get_db)):
             "filament_display": appsettings.get("filament_display"),
             "notify_types": appsettings.NOTIFY_TYPES,
             "open_warn_days": appsettings.get("open_warn_days"), "loan_default_days": appsettings.get("loan_default_days"),
-            "public_url": appsettings.get("public_url")}
+            "public_url": appsettings.get("public_url"), "error_reports": bool(appsettings.get("error_reports")),
+            "install_mode": cfg.install_mode}
 
 
 @router.post("/pricing/calc")
@@ -269,6 +272,63 @@ def update_location(lid: int, body: LocationIn, p: Principal = Depends(editor), 
         setattr(loc, k, v)
     db.commit()
     return services.location_out(loc)
+
+
+class SensorIn(BaseModel):
+    humidity_entity: str | None = None
+    temp_entity: str | None = None
+    humidity_max: float | None = None
+
+
+def _drybox_out(loc) -> dict:
+    return {"id": loc.id, "name": loc.name, "kind": loc.kind, "humidity_entity": loc.humidity_entity, "temp_entity": loc.temp_entity,
+            "humidity_max": loc.humidity_max, "humidity": loc.humidity, "temperature": loc.temperature,
+            "sensor_at": services._aware(loc.sensor_at).isoformat() if loc.sensor_at else None,
+            "too_humid": bool(loc.humidity_max and loc.humidity is not None and loc.humidity > loc.humidity_max)}
+
+
+@router.get("/drybox")
+def dryboxes(_: Principal = Depends(viewer), db: Session = Depends(get_db)):
+    from sqlalchemy import or_
+    locs = db.scalars(select(Location).where(or_(Location.humidity_entity.is_not(None), Location.temp_entity.is_not(None)))
+                      .order_by(Location.sort, Location.name))
+    return [_drybox_out(x) for x in locs]
+
+
+@router.put("/locations/{lid}/sensors")
+async def set_sensors(lid: int, body: SensorIn, p: Principal = Depends(editor)):
+    from .. import ha_api
+    from ..db import SessionLocal
+    with SessionLocal() as db:
+        loc = db.get(Location, lid) or _404()
+        loc.humidity_entity = (body.humidity_entity or "").strip() or None
+        loc.temp_entity = (body.temp_entity or "").strip() or None
+        loc.humidity_max = body.humidity_max if body.humidity_max else None
+        loc.humid_alerted = False
+        db.commit()
+    await run_in_threadpool(ha_api.poll_dryboxes)
+    with SessionLocal() as db:
+        return _drybox_out(db.get(Location, lid))
+
+
+@router.get("/ha/sensors")
+async def ha_sensors(_: Principal = Depends(editor)):
+    from .. import ha_api
+    if not ha_api.configured():
+        return {"configured": False, "sensors": []}
+    try:
+        return {"configured": True, "sensors": await run_in_threadpool(ha_api.sensors)}
+    except ha_api.HAError as e:
+        raise HTTPException(502, str(e))
+
+
+@router.post("/ha/test")
+async def ha_test(_: Principal = Depends(admin)):
+    from .. import ha_api
+    try:
+        return await run_in_threadpool(ha_api.test)
+    except ha_api.HAError as e:
+        return {"ok": False, "message": str(e)}
 
 
 @router.delete("/locations/{lid}")

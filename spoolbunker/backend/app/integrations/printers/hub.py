@@ -5,6 +5,7 @@
 - koppelt rollen: via RFID (Bambu) of via materiaal + kleur
 - stuurt meldingen/events (bv. 'Rol 2 PLA Rood vervangen door PLA Geel, rood wegen?')
 """
+import json
 import logging
 import threading
 import time
@@ -167,10 +168,29 @@ class PrinterHub:
             spool_ids = [s for s in db.scalars(select(PrinterTray.spool_id).where(
                 PrinterTray.printer_id == pid, PrinterTray.spool_id.is_not(None)))]
             if spool_ids:
-                used = db.scalar(select(func.sum(UsageEvent.delta)).where(
+                rows = db.execute(select(UsageEvent.spool_id, func.sum(UsageEvent.delta)).where(
                     UsageEvent.spool_id.in_(spool_ids), UsageEvent.delta < 0,
-                    UsageEvent.created_at >= j.started_at, UsageEvent.created_at <= j.ended_at + timedelta(minutes=5)))
-                j.grams = round(-used, 1) if used else None
+                    UsageEvent.created_at >= j.started_at, UsageEvent.created_at <= j.ended_at + timedelta(minutes=5))
+                    .group_by(UsageEvent.spool_id)).all()
+                used = sum(-(d or 0) for _sid, d in rows)
+                j.grams = round(used, 1) if used else None
+                # kosten per print
+                from ... import costs
+                usage, total = [], 0.0
+                for sid, d in rows:
+                    gram = round(-(d or 0), 1)
+                    sp = db.get(Spool, sid)
+                    ppg = costs.price_per_gram(sp) if sp else None
+                    c = round(gram * ppg, 2) if ppg is not None else None
+                    usage.append({"spool_id": sid, "grams": gram, "cost": c})
+                    total += c or 0
+                j.usage = json.dumps(usage)
+                j.cost_filament = round(total, 2) if any(u["cost"] is not None for u in usage) else None
+            try:
+                from ... import costs
+                j.cost_energy = costs.energy_cost(j.seconds, db.get(Printer, pid))
+            except Exception:  # noqa: BLE001
+                pass
             db.commit()
 
     # ------------------------------------------------------------------ verbinding

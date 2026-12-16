@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from .. import appsettings, audit, backup, webpush
 from ..auth import Principal, get_principal, require
 from ..db import get_db
-from ..models import AuditEvent, PushSubscription, TrashItem
+from ..models import utcnow, AuditEvent, PushSubscription, TrashItem
 
 router = APIRouter(prefix="/api", tags=["veiligheid"])
 viewer, editor, admin = require("viewer"), require("editor"), require("admin")
@@ -132,7 +132,11 @@ async def push_test(p: Principal = Depends(get_principal), db: Session = Depends
         raise HTTPException(400, "Dit toestel heeft nog geen pushmeldingen aangezet")
     results = []
     for s in subs:
-        code = await run_in_threadpool(webpush.send_one, s, {"title": "SpoolBunker", "body": "Testmelding: het werkt!",
-                                                              "url": "#/meldingen", "tag": "test"})
-        results.append(code)
-    return {"sent": len(results), "ok": sum(1 for c in results if 200 <= c < 300), "codes": results}
+        code, reason = await run_in_threadpool(webpush.send_detail, s, {"title": "SpoolBunker", "body": "Testmelding: het werkt!",
+                                                                         "url": "#/meldingen", "tag": "test"})
+        if 200 <= code < 300:
+            s.last_ok = utcnow()
+        results.append({"device": s.device, "service": webpush.service_name(s.endpoint), "code": code,
+                        "ok": 200 <= code < 300, "message": webpush.explain(code, reason, s.endpoint)})
+    db.commit()
+    return {"sent": len(results), "ok": sum(1 for r in results if r["ok"]), "codes": [r["code"] for r in results], "results": results}

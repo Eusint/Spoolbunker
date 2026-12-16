@@ -67,12 +67,26 @@ def _private_key(priv_b64: str):
     return ec.derive_private_key(int.from_bytes(unb64u(priv_b64), "big"), ec.SECP256R1())
 
 
+def _contact() -> str:
+    """'sub' in de VAPID-token. Apple (iPhone) weigert alles wat niet op een echt mailto:/https:-adres lijkt
+    (zoals @...local of localhost): dan komt er 403 BadJwtToken terug."""
+    c = (appsettings.get("push_contact") or "").strip()
+    bad = (not c or ".local" in c or "localhost" in c or not (c.startswith("mailto:") and "@" in c or c.startswith("https://")))
+    if not bad:
+        return c
+    pub = (appsettings.get("public_url") or "").strip().rstrip("/")
+    host = urlparse(pub).hostname or ""
+    if pub.startswith("https://") and host and "." in host and not host.endswith(".local"):
+        return pub
+    return "mailto:push@spoolbunker.app"
+
+
 def _jwt(endpoint: str, priv_b64: str) -> str:
     ec, hashes, _s, decode_dss_signature, _a = _crypto()
     u = urlparse(endpoint)
     header = b64u(json.dumps({"typ": "JWT", "alg": "ES256"}, separators=(",", ":")).encode())
-    claims = b64u(json.dumps({"aud": f"{u.scheme}://{u.netloc}", "exp": int(time.time()) + 12 * 3600,
-                              "sub": appsettings.get("push_contact") or "mailto:admin@spoolbunker.local"},
+    # max. 24 uur volgens de standaard; Apple is strenger, 1 uur werkt overal
+    claims = b64u(json.dumps({"aud": f"{u.scheme}://{u.netloc}", "exp": int(time.time()) + 3600, "sub": _contact()},
                              separators=(",", ":")).encode())
     signing = f"{header}.{claims}".encode()
     der = _private_key(priv_b64).sign(signing, ec.ECDSA(hashes.SHA256()))
@@ -104,21 +118,75 @@ def encrypt(payload: bytes, p256dh: str, auth: str) -> bytes:
     return salt + struct.pack(">I", 4096) + bytes([len(as_public)]) + as_public + ciphertext
 
 
-def send_one(sub: PushSubscription, data: dict, ttl: int = 86400) -> int:
-    priv, pub = vapid_keys()
-    body = encrypt(json.dumps(data, default=str).encode(), sub.p256dh, sub.auth)
+def service_name(endpoint: str) -> str:
+    h = urlparse(endpoint).hostname or ""
+    if "apple.com" in h:
+        return "Apple (iPhone/iPad/Mac)"
+    if "googleapis.com" in h:
+        return "Google (Chrome/Android/Edge)"
+    if "mozilla" in h:
+        return "Mozilla (Firefox)"
+    if "windows.com" in h or "notify.windows" in h:
+        return "Microsoft (Edge)"
+    return h or "onbekend"
+
+
+def explain(code: int, reason: str, endpoint: str) -> str:
+    svc = service_name(endpoint)
+    if 200 <= code < 300:
+        return f"Verstuurd via {svc}"
+    if code == -1:
+        return "De server mist het onderdeel 'cryptography' om pushberichten te versleutelen. Werk SpoolBunker bij of herstart de add-on."
+    if code == 0:
+        return (f"De server kan {svc} niet bereiken ({reason}). Controleer of de SpoolBunker-server/container internet heeft "
+                "(uitgaand verkeer naar poort 443, DNS).")
+    if code in (404, 410):
+        return "Dit toestel is afgemeld bij de pushdienst. Zet pushmeldingen op dit toestel uit en weer aan."
+    if "BadJwtToken" in reason or "VapidPkHashMismatch" in reason or "BadWebPushTopic" in reason:
+        return (f"{svc} keurt de ondertekening af ({reason}). Zet pushmeldingen op dit toestel uit en weer aan; "
+                "blijft het, stuur dan een melding via Hulp & feedback.")
+    if code in (400, 401, 403):
+        return (f"{svc} weigert het bericht ({code} {reason}). Meestal hoort het abonnement bij een oude sleutel: "
+                "zet pushmeldingen op dit toestel uit en weer aan.")
+    if code == 413:
+        return "Het bericht is te groot."
+    if code == 429:
+        return f"{svc} vraagt even te wachten (te veel berichten)."
+    return f"{svc} gaf code {code} {reason}".strip()
+
+
+def send_detail(sub: PushSubscription, data: dict, ttl: int = 86400) -> tuple[int, str]:
+    try:
+        priv, pub = vapid_keys()
+        body = encrypt(json.dumps(data, default=str).encode(), sub.p256dh, sub.auth)
+        jwt = _jwt(sub.endpoint, priv)
+    except ImportError:
+        return -1, "cryptography ontbreekt"
+    except Exception as e:  # noqa: BLE001 - kapot abonnement (sleutels)
+        log.warning("Push voorbereiden mislukt: %s", e)
+        return 400, "ongeldig abonnement"
     req = urllib.request.Request(sub.endpoint, data=body, method="POST", headers={
         "TTL": str(ttl), "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream",
         "Urgency": "high" if data.get("level") == "warn" else "normal",
-        "Authorization": f"vapid t={_jwt(sub.endpoint, priv)}, k={pub}"})
+        "Authorization": f"vapid t={jwt}, k={pub}"})
     try:
         with urllib.request.urlopen(req, timeout=10) as r:
-            return r.status
+            return r.status, ""
     except urllib.error.HTTPError as e:
-        return e.code
+        try:
+            raw = e.read()[:300].decode("utf-8", "replace")
+            reason = (json.loads(raw).get("reason") or json.loads(raw).get("message") or raw) if raw.strip().startswith("{") else (raw or e.reason)
+        except ValueError:
+            reason = str(e.reason)
+        log.warning("Push naar %s geweigerd: %s %s", service_name(sub.endpoint), e.code, reason)
+        return e.code, str(reason)[:200]
     except Exception as e:  # noqa: BLE001
-        log.debug("Push naar %s mislukt: %s", sub.endpoint[:40], e)
-        return 0
+        log.warning("Push naar %s mislukt: %s", service_name(sub.endpoint), e)
+        return 0, str(getattr(e, "reason", e))[:200]
+
+
+def send_one(sub: PushSubscription, data: dict, ttl: int = 86400) -> int:
+    return send_detail(sub, data, ttl)[0]
 
 
 def _deliver(user_ids: list[int], data: dict) -> None:

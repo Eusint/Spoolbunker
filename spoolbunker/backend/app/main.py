@@ -3,13 +3,13 @@ import logging
 import mimetypes
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, select
 
 from . import events, migrations, mqtt_bridge, notify, updater
-from .auth import hash_password
+from .auth import hash_password, Principal, get_principal
 from .config import settings
 from .db import SessionLocal
 from .integrations.printers.manager import manager
@@ -119,6 +119,51 @@ for r in (devhub.router, feedback.router, licensing.router, users.router, catalo
           notifications.router, system.router, scale_api.router, spoolman_compat.router, inventory.router,
           friends.router, safety.router, shop.router, crew.router):
     app.include_router(r)
+
+
+from . import errors as _errors  # noqa: E402
+_errors.install()
+
+
+@app.exception_handler(Exception)
+async def _unhandled(request, exc):
+    """Onverwachte fout: netjes antwoorden en (anoniem) melden aan de ontwikkelaars."""
+    route = request.scope.get("route")
+    _errors.report_exception(exc, f"{request.method} {getattr(route, 'path', '') or '?'}", route=True)
+    log.error("Onverwachte fout bij %s %s: %s", request.method, getattr(route, "path", ""), exc)
+    return JSONResponse({"detail": "Er ging iets mis. De ontwikkelaars zijn (anoniem) op de hoogte gebracht."}, status_code=500)
+
+
+@app.post("/api/errors/client")
+async def client_error(request: Request, _p: Principal = Depends(get_principal)):
+    """Fout in de browser (JavaScript). Alleen voor ingelogde gebruikers; anoniem doorgestuurd."""
+    try:
+        d = await request.json()
+    except ValueError:
+        return {"ok": False}
+    _errors.report_client(d if isinstance(d, dict) else {})
+    return {"ok": True}
+
+
+@app.post("/api/usage")
+async def usage(request: Request, _p: Principal = Depends(get_principal)):
+    """Schermweergaven uit de browser optellen (alleen aantallen per scherm)."""
+    try:
+        d = await request.json()
+    except ValueError:
+        return {"ok": False}
+    from . import hub
+    hub.add_views((d or {}).get("views") or {})
+    return {"ok": True}
+
+
+@app.get("/api/announcements")
+def announcements(_p: Principal = Depends(get_principal)):
+    """Actieve aankondigingen van de ontwikkelaars (opgehaald via de centrale server)."""
+    from datetime import datetime, timezone
+    from . import hub
+    now = datetime.now(timezone.utc).isoformat()
+    return [a for a in (hub.state().get("announcements") or []) if not a.get("ends_at") or a["ends_at"] > now]
 
 
 @app.get("/api/health")

@@ -187,6 +187,7 @@ class PrinterIn(BaseModel):
     access_code: str | None = None
     enabled: bool = True
     sort: int = 0
+    power_w: float | None = None
 
 
 class PrinterTestIn(BaseModel):

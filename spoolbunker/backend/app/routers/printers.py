@@ -14,6 +14,7 @@ from ..integrations.printers.bambulab import test_connection
 from ..integrations.printers.hub import hub, slot_label
 from ..integrations.printers.manager import manager
 from ..models import Printer, PrintJob, PrinterTray, Spool, utcnow
+from .. import costs
 from ..schemas import PrinterIn, PrinterTestIn, TrayLinkIn
 
 router = APIRouter(prefix="/api", tags=["printers"])
@@ -52,6 +53,7 @@ def printer_out(db: Session, p: Printer) -> dict:
     return {"counters": counters(db, p), "camera": ck if ck in ("jpeg", "rtsp") else ("niet_ondersteund" if ck else None),
             "id": p.id, "name": p.name, "vendor": p.vendor, "model": p.model, "serial": p.serial, "host": p.host,
             "has_access_code": bool(p.access_code), "enabled": p.enabled, "status": p.status, "sort": p.sort,
+            "power_w": p.power_w, "power_default": costs.DEFAULT_POWER.get(p.model or "", 100),
             "last_seen_at": p.last_seen_at.isoformat() if p.last_seen_at else None,
             "online": bool(live.get("online")), "live": live, "units": list(units.values())}
 
@@ -79,10 +81,12 @@ def counters(db: Session, p: Printer) -> dict:
 
 
 def job_out(j: PrintJob) -> dict:
+    cf, ce = j.cost_filament, j.cost_energy
     return {"id": j.id, "file": j.file, "status": j.status, "started_at": services._aware(j.started_at).isoformat(),
             "ended_at": services._aware(j.ended_at).isoformat() if j.ended_at else None,
             "minutes": round((j.seconds or 0) / 60), "grams": j.grams, "error": j.error,
-            "total_layers": j.total_layers}
+            "total_layers": j.total_layers, "usage": costs.job_usage(j), "cost_filament": cf, "cost_energy": ce,
+            "cost_total": round((cf or 0) + (ce or 0), 2) if cf is not None or ce is not None else None}
 
 
 def _printer(db: Session, pid: int) -> Printer:

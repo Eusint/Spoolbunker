@@ -80,6 +80,33 @@ def spool_history(sid: int, limit: int = 100, _: Principal = Depends(viewer), db
     return [services.usage_out(e) for e in evs]
 
 
+@router.get("/spools/{sid}/timeline")
+def spool_timeline(sid: int, _: Principal = Depends(viewer), db: Session = Depends(get_db)):
+    """Gewicht door de tijd + de prints waarin deze rol is gebruikt (met kosten)."""
+    import json as _json
+    from ..models import Printer, PrintJob
+    s = _spool(db, sid)
+    pts = [{"at": services._aware(s.created_at).isoformat(), "weight": round(s.initial_weight, 1)}]
+    for e in db.scalars(select(UsageEvent).where(UsageEvent.spool_id == sid).order_by(UsageEvent.created_at)):
+        pts.append({"at": services._aware(e.created_at).isoformat(), "weight": round(e.weight_after, 1), "delta": e.delta, "source": e.source})
+    jobs = []
+    names = {p.id: p.name for p in db.scalars(select(Printer))}
+    for j in db.scalars(select(PrintJob).where(PrintJob.usage.like(f'%"spool_id": {sid},%')).order_by(desc(PrintJob.started_at)).limit(100)):
+        u = next((x for x in _json.loads(j.usage or "[]") if x.get("spool_id") == sid), None)
+        if u:
+            jobs.append({"id": j.id, "printer": names.get(j.printer_id), "file": j.file, "status": j.status,
+                         "started_at": services._aware(j.started_at).isoformat(), "grams": u.get("grams"), "cost": u.get("cost"),
+                         "minutes": round((j.seconds or 0) / 60)})
+    return {"points": pts, "prints": jobs, "used_in_prints_g": round(sum(j["grams"] or 0 for j in jobs), 1),
+            "cost_in_prints": round(sum(j["cost"] or 0 for j in jobs), 2)}
+
+
+@router.get("/forecast")
+def get_forecast(_: Principal = Depends(viewer), db: Session = Depends(get_db)):
+    from .. import appsettings, forecast
+    return {"days": appsettings.get("forecast_days"), "auto_order": appsettings.get("forecast_auto_order"), "items": forecast.compute(db)}
+
+
 @router.post("/spools/quick")
 def quick_add(body: QuickAddIn, p: Principal = Depends(editor), db: Session = Depends(get_db)):
     services.assert_owner(db, p, body.location_id)

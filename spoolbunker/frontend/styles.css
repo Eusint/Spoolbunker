@@ -410,3 +410,13 @@ pre.log { font-family: ui-monospace, Menlo, monospace; font-size: 12px; backgrou
 .pill.sev-kritiek { background: #e0352b; color: #fff; }
 .pill.info { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .list a.fbitem { color: var(--link, var(--accent)); }
+
+/* offline-balk */
+.offbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--nav-h) + var(--safe-b) + 10px); z-index: 30; display: flex; gap: 8px; align-items: center;
+  background: var(--warn); color: #fff; padding: 8px 14px; border-radius: 999px; font-size: 13px; box-shadow: 0 4px 16px rgba(0,0,0,.25); max-width: calc(100vw - 24px); }
+.offbar .ic svg { width: 16px; height: 16px; }
+@media (min-width: 920px) { .offbar { bottom: 18px; } }
+
+.ann { border-left: 4px solid var(--accent); }
+.ann-warn { border-left-color: var(--warn); }
+.ann .ic svg { width: 20px; height: 20px; }

@@ -294,6 +294,51 @@ async def search_all(q: str, _: Principal = Depends(viewer)):
     return await run_in_threadpool(work)
 
 
+@router.get("/api/friends-stock")
+async def friends_stock(fresh: bool = False, _: Principal = Depends(viewer)):
+    """Voorraad van alle gekoppelde vrienden samen (wat zij met jou delen), met een overzicht per categorie."""
+    with SessionLocal() as db:
+        ids = [f.id for f in db.scalars(select(Friend).where(Friend.enabled.is_(True)))]
+
+    def one(fid: int):
+        with SessionLocal() as db:
+            f = db.get(Friend, fid)
+            try:
+                data = fed.fetch_stock(db, f, None, max_age=0 if fresh else 120)
+                return {"friend_id": fid, "friend": f.name, "ok": True, "filaments": data.get("filaments", []),
+                        "items": data.get("items", []), "generated": data.get("generated")}
+            except fed.FriendError as e:
+                return {"friend_id": fid, "friend": f.name, "ok": False, "error": str(e), "filaments": [], "items": []}
+
+    def work():
+        if not ids:
+            return []
+        with ThreadPoolExecutor(max_workers=min(8, len(ids))) as ex:
+            return list(ex.map(one, ids))
+    res = await run_in_threadpool(work)
+    mats: dict[str, int] = {}
+    cats: dict[str, dict] = {}
+    rolls = 0
+    for fr in res:
+        for x in fr["filaments"]:
+            n = int(x.get("count") or 0) - int(x.get("lent") or 0)
+            rolls += max(n, 0)
+            m = x.get("material") or "Overig"
+            mats[m] = mats.get(m, 0) + max(n, 0)
+        for it in fr["items"]:
+            path = (it.get("category") or "Overig").split(" › ")
+            c = cats.setdefault(path[0], {"name": path[0], "icon": it.get("icon"), "count": 0, "children": {}})
+            q = float(it.get("quantity") or 0)
+            c["count"] += q
+            if len(path) > 1:
+                c["children"][path[1]] = c["children"].get(path[1], 0) + q
+    tree = {"rolls": rolls, "materials": [{"name": k, "count": v} for k, v in sorted(mats.items(), key=lambda kv: (-kv[1], kv[0]))],
+            "categories": [{"name": c["name"], "icon": c["icon"], "count": round(c["count"], 2),
+                            "children": [{"name": k, "count": round(v, 2)} for k, v in sorted(c["children"].items())]}
+                           for c in sorted(cats.values(), key=lambda c: c["name"].lower())]}
+    return {"friends": res, "tree": tree}
+
+
 @router.get("/api/friends/{fid}/group-orders")
 async def friend_groups(fid: int, _: Principal = Depends(viewer)):
     def work():

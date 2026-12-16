@@ -1,5 +1,5 @@
 name: SpoolBunker
-version: "3.9.0"
+version: "3.12.0"
 slug: spoolbunker
 description: 3D-printvoorraad (filament, platen, onderdelen) met Bambu Lab, weegschaal en vrienden
 arch:
@@ -16,6 +16,7 @@ ports:
   8000/tcp: 8000
 ports_description:
   8000/tcp: "Directe toegang: telefoon-app (PWA), weegschaal en API"
+homeassistant_api: true
 services:
   - mqtt:want
 backup: cold

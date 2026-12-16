@@ -30,13 +30,98 @@ const state = {
 };
 const can = (role) => state.me && LEVEL[state.me.role] >= LEVEL[role];
 
+// ------------------------------------------------------------------ offline: laatst bekende gegevens + wachtrij
+const OFF_CACHE = 'sb-api-v1';
+const OFF_GET = /^\/(meta|auth\/me|summary|categories|spools|filaments|locations|items|usage|printers|forecast|drybox|stats|shopping|loans|orders|manufacturers|friends-stock|friends)(\b|\/|\?|$)/;
+const OFF_QUEUE = [/^\/spools\/\d+\/(use|weigh|move)$/, /^\/items\/\d+\/adjust$/];
+const offKey = (path) => new Request(`${location.pathname.replace(/[^/]*$/, '')}__offline__/${encodeURIComponent(path)}`);
+async function offPut(path, data) {
+  if (!('caches' in window) || !OFF_GET.test(path)) return;
+  try { const c = await caches.open(OFF_CACHE); await c.put(offKey(path), new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json', 'X-Saved': String(Date.now()) } })); } catch { /* vol of geen https */ }
+}
+async function offGet(path) {
+  if (!('caches' in window)) return undefined;
+  try { const c = await caches.open(OFF_CACHE); const r = await c.match(offKey(path)); if (!r) return undefined; state.offlineSince = Number(r.headers.get('X-Saved')) || null; return await r.json(); } catch { return undefined; }
+}
+const outbox = () => { try { return JSON.parse(localStorage.getItem('sb_outbox') || '[]'); } catch { return []; } };
+function setOffline(on) {
+  if (state.offline === on) return;
+  state.offline = on;
+  drawOfflineBar();
+  if (!on) flushOutbox();
+}
+function drawOfflineBar() {
+  let bar = $('#offbar');
+  const q = outbox().length;
+  if (!state.offline && !q) { bar?.remove(); return; }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'offbar'; bar.className = 'offbar'; document.body.append(bar); }
+  bar.innerHTML = state.offline
+    ? `${icon('alert')}<span><b>Offline</b> · je ziet de laatst bekende voorraad${state.offlineSince ? ` (${ago(new Date(state.offlineSince).toISOString())})` : ''}${q ? ` · ${q} ${q === 1 ? 'wijziging wacht' : 'wijzigingen wachten'}` : ''}</span>`
+    : `${icon('refresh')}<span>${q} ${q === 1 ? 'wijziging wordt' : 'wijzigingen worden'} verstuurd…</span>`;
+}
+let _flushing = false;
+async function flushOutbox() {
+  if (_flushing || !state.token) return;
+  const q = outbox();
+  if (!q.length) { drawOfflineBar(); return; }
+  _flushing = true;
+  const left = [];
+  let sent = 0, i = 0;
+  for (; i < q.length; i++) {
+    const it = q[i];
+    try {
+      const r = await fetch(`api${it.path}`, { method: it.method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.token}` }, body: JSON.stringify(it.body) });
+      if (r.ok || (r.status >= 400 && r.status < 500 && ![401, 402, 408, 429].includes(r.status))) sent++;   // andere 4xx: komt nooit aan
+      else left.push(it);
+    } catch { state.offline = true; break; }
+  }
+  localStorage.setItem('sb_outbox', JSON.stringify([...left, ...q.slice(i)]));
+  _flushing = false;
+  drawOfflineBar();
+  if (sent) { toast(`${sent} offline ${sent === 1 ? 'wijziging' : 'wijzigingen'} verstuurd`); if (state.me) render(); }
+}
+window.addEventListener('online', () => { state.offline = false; flushOutbox(); });
+window.addEventListener('offline', () => setOffline(true));
+setInterval(() => { if (outbox().length) flushOutbox(); }, 30000);
+
+async function queueOffline(path, method, body) {
+  const q = outbox();
+  q.push({ path, method, body, at: Date.now() });
+  localStorage.setItem('sb_outbox', JSON.stringify(q.slice(-200)));
+  drawOfflineBar();
+  // optimistisch: laatst bekende rol/artikel bijwerken zodat het scherm klopt
+  const m = path.match(/^\/(spools|items)\/(\d+)\//);
+  if (!m) return { queued: true };
+  const cur = await offGet(`/${m[1]}/${m[2]}`);
+  if (!cur) return { queued: true };
+  if (path.endsWith('/use')) { cur.remaining_weight = Math.max(0, cur.remaining_weight - (body.grams || 0)); }
+  if (path.endsWith('/weigh') && body.remaining_weight != null) cur.remaining_weight = body.remaining_weight;
+  if (path.endsWith('/weigh') && body.gross_weight != null) cur.remaining_weight = Math.max(0, body.gross_weight - (cur.tare || 0));
+  if (path.endsWith('/move')) { cur.location_id = body.location_id; cur.location = state.locations?.find((l) => l.id === body.location_id) || null; }
+  if (path.endsWith('/adjust')) cur.quantity = (cur.quantity || 0) + (body.delta || 0);
+  if (cur.initial_weight) cur.remaining_pct = Math.round(1000 * cur.remaining_weight / cur.initial_weight) / 10;
+  await offPut(`/${m[1]}/${m[2]}`, cur);
+  return { ...cur, queued: true };
+}
+
 async function api(path, opts = {}) {
   const isForm = opts.body instanceof FormData;
-  const res = await fetch(`api${path}`, {
-    method: opts.method || (opts.body ? 'POST' : 'GET'),
-    headers: { ...(isForm ? {} : { 'Content-Type': 'application/json' }), ...(state.token ? { Authorization: `Bearer ${state.token}` } : {}) },
-    body: opts.body ? (isForm ? opts.body : JSON.stringify(opts.body)) : undefined,
-  });
+  const method = opts.method || (opts.body ? 'POST' : 'GET');
+  let res;
+  try {
+    res = await fetch(`api${path}`, {
+      method,
+      headers: { ...(isForm ? {} : { 'Content-Type': 'application/json' }), ...(state.token ? { Authorization: `Bearer ${state.token}` } : {}) },
+      body: opts.body ? (isForm ? opts.body : JSON.stringify(opts.body)) : undefined,
+    });
+  } catch (netErr) {
+    // geen verbinding: laatst bekende gegevens tonen, wijzigingen bewaren
+    if (method === 'GET') { const c = await offGet(path); if (c !== undefined) { setOffline(true); return c; } }
+    else if (!isForm && OFF_QUEUE.some((r) => r.test(path.split('?')[0]))) { setOffline(true); const r = await queueOffline(path, method, opts.body); toast('Offline bewaard, wordt verstuurd zodra er verbinding is'); return r; }
+    setOffline(true);
+    throw new Error(navigator.onLine ? 'SpoolBunker is niet bereikbaar' : 'Geen internetverbinding');
+  }
+  if (state.offline && res.ok) setOffline(false);
   if (res.status === 401 && INGRESS) throw new Error('Geen Home Assistant-gebruiker ontvangen (open de app via de zijbalk)');
   if (res.status === 401 && !path.startsWith('/auth/login')) { logout(false); throw new Error('Opnieuw inloggen'); }
   const data = res.headers.get('content-type')?.includes('json') ? await res.json() : null;
@@ -48,8 +133,42 @@ async function api(path, opts = {}) {
     const d = data?.detail;
     throw new Error(Array.isArray(d) ? d.map((x) => `${x.loc?.slice(-1)[0]}: ${x.msg}`).join(', ') : d || `Fout ${res.status}`);
   }
+  if (method === 'GET' && data !== null) offPut(path, data);
   return data;
 }
+
+// gebruik per scherm (alleen aantallen), gaat één keer per dag anoniem mee met de statistieken
+function trackView(route) {
+  try {
+    const k = 'sb_views', v = JSON.parse(localStorage.getItem(k) || '{}');
+    v[route] = (v[route] || 0) + 1; localStorage.setItem(k, JSON.stringify(v));
+  } catch { /* privémodus */ }
+}
+function flushViews() {
+  if (!state.token) return;
+  let v; try { v = JSON.parse(localStorage.getItem('sb_views') || '{}'); } catch { return; }
+  if (!Object.keys(v).length) return;
+  localStorage.removeItem('sb_views');
+  fetch('api/usage', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.token}` },
+    body: JSON.stringify({ views: v }) }).catch(() => {});
+}
+setInterval(flushViews, 300000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushViews(); });
+
+// fouten in de browser anoniem doorgeven (max. 5 per keer laden; uit te zetten in Instellingen → Licentie)
+let _errSent = 0;
+function sendClientError(type, message, stack) {
+  if (!state.token || _errSent >= 5 || state.meta?.error_reports === false) return;
+  _errSent++;
+  fetch('api/errors/client', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.token}` },
+    body: JSON.stringify({ type, message: String(message || '').slice(0, 500), stack: String(stack || '').slice(0, 4000),
+      route: (location.hash.split('?')[0] || '#').slice(2), agent: navigator.userAgent }) }).catch(() => {});
+}
+window.addEventListener('error', (e) => { if (e.error || e.message) sendClientError(e.error?.name || 'Error', e.message, e.error?.stack); });
+window.addEventListener('unhandledrejection', (e) => {
+  const r = e.reason;
+  if (r instanceof Error && !/Opnieuw inloggen|Failed to fetch|NetworkError|Load failed/.test(r.message) && !r.status) sendClientError(r.name, r.message, r.stack);
+});
 
 function toast(msg, err = false, action = null) {
   const t = $('#toast');
@@ -228,7 +347,7 @@ const NAV = [
   { r: 'instellingen', t: 'Instellingen', i: 'gear' },
   { r: 'meer', t: 'Meer', i: 'more', mob: 1, mobOnly: true },
 ];
-const MORE = ['ontwikkelaar', 'feedback', 'inkoop', 'filamenten', 'locaties', 'vrienden', 'uitlenen', 'statistieken', 'telronde', 'kleur', 'weegschalen', 'meldingen', 'instellingen', 'meer'];
+const MORE = ['vriendvoorraad', 'ontwikkelaar', 'feedback', 'inkoop', 'filamenten', 'locaties', 'vrienden', 'uitlenen', 'statistieken', 'telronde', 'kleur', 'weegschalen', 'meldingen', 'instellingen', 'meer'];
 
 // Voorraad-submenu in de zijbalk: hoofdcategorieën, en van de open categorie de subcategorieën
 function stockNav(route, params) {
@@ -243,7 +362,29 @@ function stockNav(route, params) {
     const kids = t.children.filter((x) => !x.hidden);
     return `<a href="#/voorraad?cat=${t.id}" class="${open && (cid === t.id || (spoolView && t === fil)) ? 'active' : ''}"><span class="sic">${catIcon(t.icon)}</span><span class="grow">${esc(t.name)}</span>${t.low ? `<span class="badge warn">${t.low}</span>` : `<span class="cnt">${t.count}</span>`}</a>`
       + (open && kids.length ? `<div class="subnav2">${kids.map((x) => `<a href="#/voorraad?cat=${x.id}" class="${cid === x.id ? 'active' : ''}"><span class="grow">${esc(x.name)}</span><span class="cnt">${x.count}</span></a>`).join('')}</div>` : '');
-  }).join('')}</div>`;
+  }).join('')}${friendsNav(route, params)}</div>`;
+}
+// "Bij vrienden": wat gekoppelde vrienden beschikbaar hebben, in dezelfde indeling
+function friendsNav(route, params) {
+  const t = state.fstock?.tree;
+  if (!t || (!t.rolls && !t.categories.length)) return '';
+  const on = route === 'vriendvoorraad', fc = on ? params?.get('cat') : null, fm = on ? params?.get('mat') : null;
+  const fmt = (n) => (n % 1 ? nf(n, 1) : n);
+  return `<a href="#/vriendvoorraad" class="${on && !fc && !fm ? 'active' : ''}" style="margin-top:6px"><span class="sic">${icon('users')}</span><span class="grow">Bij vrienden</span><span class="cnt">${fmt(t.rolls + t.categories.reduce((a, c) => a + c.count, 0))}</span></a>`
+    + (on ? `<div class="subnav2">${t.rolls ? `<a href="#/vriendvoorraad?cat=filament" class="${fc === 'filament' && !fm ? 'active' : ''}"><span class="grow">Filament</span><span class="cnt">${t.rolls}</span></a>
+      ${fc === 'filament' || fm ? t.materials.map((m) => `<a href="#/vriendvoorraad?cat=filament&mat=${encodeURIComponent(m.name)}" class="${fm === m.name ? 'active' : ''}" style="padding-left:30px"><span class="grow">${esc(m.name)}</span><span class="cnt">${m.count}</span></a>`).join('') : ''}` : ''}
+      ${t.categories.map((c) => `<a href="#/vriendvoorraad?cat=${encodeURIComponent(c.name)}" class="${fc === c.name ? 'active' : ''}"><span class="grow">${esc(c.name)}</span><span class="cnt">${fmt(c.count)}</span></a>`).join('')}</div>` : '');
+}
+async function loadFriendStock(fresh = false) {
+  if (!state.token || !can('viewer')) return null;
+  if (!fresh && state.fstock && Date.now() - state.fstock.at < 120000) return state.fstock;
+  try {
+    const d = await api(`/friends-stock${fresh ? '?fresh=true' : ''}`);
+    state.fstock = { ...d, at: Date.now() };
+    const { route, params } = parseHash();
+    if (state.me) drawNav(route, params);
+    return state.fstock;
+  } catch { return state.fstock || null; }
 }
 
 const ICON_FB = '<span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v4"/><path d="M12 14h.01"/></svg></span>';
@@ -322,7 +463,7 @@ async function render() {
       if (ul && LANGS[ul] && ul !== LANG) { setLang(ul); location.reload(); return; }
       if (!ul) api('/auth/me/view', { method: 'PUT', body: { key: 'lang', value: LANG } }).catch(() => {});
       pollUnread();
-      if (state.meta?.license?.valid !== false) loadFeedbackState();
+      if (state.meta?.license?.valid !== false) { loadFeedbackState(); setTimeout(() => loadFriendStock(), 1500); clearInterval(render._fs); render._fs = setInterval(() => loadFriendStock(true), 300000); }
       clearInterval(render._poll);
       render._poll = setInterval(pollUnread, 30000);
     } catch (e) {
@@ -345,6 +486,7 @@ async function render() {
     if (ok) { bb.href = backTo; bb.textContent = `‹ ${backTo.startsWith('#/voorraad') ? 'Voorraad' : 'Terug'}`; }
   }
   const v = VIEWS[route] || VIEWS[''];
+  trackView(VIEWS[route] ? route || 'overzicht' : 'overzicht');
   if (!state.cats) await loadCats().catch(() => {});
   drawNav(route, params);
   $('#title').textContent = (NAV.find((n) => n.r === route) || NAV[0]).t;
@@ -400,7 +542,8 @@ async function loadRefs() {
 function logout(callServer = true) {
   if (callServer) api('/auth/logout', { method: 'POST' }).catch(() => {});
   localStorage.removeItem('fv_token');
-  state.token = null; state.me = null; state.unread = 0;
+  if (callServer) { localStorage.removeItem('sb_outbox'); if ('caches' in window) caches.delete(OFF_CACHE).catch(() => {}); }   // gedeeld toestel: niets achterlaten
+  state.token = null; state.me = null; state.unread = 0; state.fstock = null;
   clearInterval(render._poll);
   render();
 }
@@ -615,7 +758,7 @@ const DASH_TILES = [
 const DASH_BLOCKS = [
   ['printers', 'Printers'], ['bijbestellen', 'Bijbestellen'], ['onderweg', 'Bestellingen onderweg'],
   ['bijna_leeg', 'Bijna lege rollen'], ['statistieken', 'Statistieken (afgelopen week)'], ['uitgeleend', 'Uitgeleend en geleend'],
-  ['materiaal', 'Per materiaal'], ['recent', 'Laatst gebruikt'],
+  ['materiaal', 'Per materiaal'], ['recent', 'Laatst gebruikt'], ['voorspelling', 'Binnenkort op (voorspelling)'], ['droogbox', 'Droogboxen'],
 ];
 const DASH_OFF = ['verbruik', 'printuren', 'onderweg', 'uitgeleend'];
 
@@ -667,6 +810,10 @@ VIEWS[''] = async (view) => {
     on('onderweg') ? api('/orders').catch(() => []) : [],
     on('uitgeleend') ? api('/loans').catch(() => []) : [],
   ]);
+  const [fc, boxes] = await Promise.all([
+    on('voorspelling') ? api('/forecast').catch(() => null) : null,
+    on('droogbox') ? api('/drybox').catch(() => []) : [],
+  ]);
   const totalG = s.per_material.reduce((a, m) => a + m.grams, 0) || 1;
   const palette = ['#18800C', '#B2B2B2', '#e07a10', '#f5b301', '#e0352b', '#d946ef', '#6b6b6b', '#a16207'];
   const TILE = {
@@ -699,20 +846,58 @@ VIEWS[''] = async (view) => {
       <div class="list" style="margin:0 -14px -14px">${s.per_material.map((m, i) => `<div class="item"><span class="swatch" style="--c:${palette[i % palette.length]}"></span><div class="grow">${esc(m.material)}</div><span class="muted small">${m.spools} rollen</span><b class="num" style="min-width:72px;text-align:right">${nf(m.grams / 1000, 2)} kg</b></div>`).join('')}</div>`
       : `<div class="empty">Nog geen rollen. ${can('editor') ? '<a href="#/toevoegen">Voeg je eerste rol toe</a>' : ''}</div>`}
     </div>`,
+    voorspelling: () => {
+      const items = (fc?.items || []).filter((x) => x.days_left != null && x.days_left <= Math.max(45, 2 * (fc.days || 14))).slice(0, 6);
+      return items.length ? `<h2>Binnenkort op <a class="small" href="#/inkoop?tab=niveaus" style="font-weight:500">voorraadniveaus ›</a></h2><div class="card list">${items.map((x) => `
+        <a class="item click" href="#/filamenten?f=${x.filament_id}"><span class="swatch" style="--c:${colorBg({ ...x, color_hexes: x.color_hexes })};width:22px;height:22px"></span>
+        <div class="grow"><b>${esc(x.name)}</b> <span class="muted">${esc(x.manufacturer)} ${esc(x.material)}</span><div class="small muted">${nf(x.per_week_g)} g per week · nog ${g(x.remaining_g)} (${x.rolls} ${x.rolls === 1 ? 'rol' : 'rollen'})</div></div>
+        <span class="badge ${x.days_left <= (fc.days || 14) ? 'warn' : ''}">${x.days_left < 1 ? 'op' : `±${Math.round(x.days_left)} d`}</span></a>`).join('')}</div>` : '';
+    },
+    droogbox: () => (boxes.length ? `<h2>Droogboxen <a class="small" href="#/locaties" style="font-weight:500">locaties ›</a></h2><div class="grid">${boxes.map((b) => `
+      <div class="card row" style="${b.too_humid ? 'border-color:var(--warn)' : ''}">${icon('drop')}<div class="grow"><b>${esc(b.name)}</b><div class="small muted">${b.sensor_at ? `bijgewerkt ${ago(b.sensor_at)}` : 'nog geen meting'}</div></div>
+      <div style="text-align:right"><div class="num" style="font-size:22px;font-weight:750;${b.too_humid ? 'color:var(--warn)' : ''}">${b.humidity != null ? `${nf(b.humidity, 0)}%` : '—'}</div><div class="small muted">${b.temperature != null ? `${nf(b.temperature, 1)}°C` : ''}${b.humidity_max ? ` · max ${nf(b.humidity_max, 0)}%` : ''}</div></div></div>`).join('')}</div>` : ''),
     recent: () => `<h2>Recent verbruik</h2>
     <div class="card list">${usage.map((u) => `<div class="item"><span class="swatch" style="--c:${colorBg(u.filament)}"></span>
       <div class="grow"><div>${esc(u.filament?.label || `Rol #${u.spool_id}`)}</div><div class="small muted">${ago(u.created_at)} · ${esc(u.source)}${u.actor ? ` · ${esc(u.actor)}` : ''}</div></div>
       <b class="num">${g(u.delta)}</b></div>`).join('') || '<div class="empty">Nog geen verbruik geregistreerd</div>'}</div>`,
   };
+  const annDismissed = (() => { try { return JSON.parse(localStorage.getItem('sb_ann_hidden') || '[]'); } catch { return []; } })();
+  const anns = (await api('/announcements').catch(() => [])).filter((a) => !annDismissed.includes(a.id));
+  const annBanner = anns.map((a) => `<div class="card ann ann-${esc(a.level)}" style="margin-bottom:12px"><div class="row" style="align-items:flex-start">${icon(a.level === 'warn' ? 'alert' : a.level === 'update' ? 'refresh' : 'bell')}
+    <div class="grow"><b>${esc(a.title)}</b>${a.text ? `<div class="small" style="white-space:pre-wrap;margin-top:2px">${esc(a.text)}</div>` : ''}${a.link ? `<a class="small" href="${esc(a.link)}" target="_blank" rel="noopener">Meer informatie ›</a>` : ''}</div>
+    <button class="icon-btn sm" data-annx="${a.id}" aria-label="Sluiten">✕</button></div></div>`).join('');
   const lic = state.meta?.license;
   const licBanner = lic?.expiring ? `<a class="card row" href="#/instellingen?tab=licentie" style="margin-bottom:12px;border-color:var(--warn)">${icon('alert')}<span class="grow">${esc(lic.message || `Je licentie verloopt over ${lic.days_left} dag(en).`)}${lic.message ? '' : ' Verleng hem op tijd.'}</span><b>Verlengen ›</b></a>` : '';
-  view.innerHTML = `${licBanner}${tiles ? `<div class="stats">${tiles}</div>` : ''}
+  view.innerHTML = `${annBanner}${licBanner}${tiles ? `<div class="stats">${tiles}</div>` : ''}
     ${lay.blocks.filter((b) => b.on).map((b) => BLOCK[b.id]()).join('')}
     <div class="row" style="justify-content:center;margin-top:18px"><button class="btn sm ghost" id="dashedit">${icon('gear')} Overzicht aanpassen</button></div>`;
   $('#dashedit', view).onclick = () => dashEditor(() => VIEWS[''](view));
+  $$('[data-annx]', view).forEach((b) => (b.onclick = () => { localStorage.setItem('sb_ann_hidden', JSON.stringify([...annDismissed, Number(b.dataset.annx)].slice(-100))); b.closest('.ann').remove(); }));
   bindSpoolCards(view, render);
   every(15000, () => parseHash().route === '' && VIEWS[''](view).catch(() => {}));
 };
+
+// gewichtsverloop van een rol (lijngrafiek) + prints waarin hij gebruikt is
+function spoolTimeline(tl, s) {
+  const pts = (tl.points || []).map((p) => ({ t: new Date(p.at).getTime(), w: p.weight }));
+  if (pts.length < 2) pts.push({ t: Date.now(), w: s.remaining_weight });
+  else pts.push({ t: Date.now(), w: pts[pts.length - 1].w });
+  const W = 600, H = 150, P = 6;
+  const t0 = pts[0].t, t1 = Math.max(pts[pts.length - 1].t, t0 + 3600e3), wmax = Math.max(...pts.map((p) => p.w), 1);
+  const short = t1 - t0 < 2 * 864e5;   // korter dan 2 dagen: gelijk verdeeld, anders op tijd
+  const xi = (i) => P + (i / Math.max(1, pts.length - 1)) * (W - 2 * P);
+  const x = (t, i) => (short ? xi(i) : P + ((t - t0) / (t1 - t0)) * (W - 2 * P)), y = (w) => H - P - (w / wmax) * (H - 2 * P);
+  let d = `M${x(pts[0].t, 0).toFixed(1)},${y(pts[0].w).toFixed(1)}`;
+  for (let i = 1; i < pts.length; i++) d += ` H${x(pts[i].t, i).toFixed(1)} V${y(pts[i].w).toFixed(1)}`;
+  const area = `${d} V${H - P} H${P} Z`;
+  const days = Math.max(1, Math.round((t1 - t0) / 864e5));
+  const prints = tl.prints || [];
+  return `<svg viewBox="0 0 ${W} ${H}" class="tlsvg" preserveAspectRatio="none" style="width:100%;height:130px;display:block">
+      <path d="${area}" fill="color-mix(in srgb, var(--accent) 14%, transparent)"/><path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg>
+    <div class="row small muted" style="justify-content:space-between"><span>${fmtDate(new Date(t0).toISOString())}</span><span>${days} ${days === 1 ? 'dag' : 'dagen'}</span><span>nu · ${g(s.remaining_weight)}</span></div>
+    ${prints.length ? `<div class="small" style="margin-top:10px"><b>${prints.length} ${prints.length === 1 ? 'print' : 'prints'}</b> · ${g(tl.used_in_prints_g)}${tl.cost_in_prints ? ` · ${eur(tl.cost_in_prints)} filament` : ''}</div>
+      <div class="list small" style="margin:6px -14px -14px">${prints.slice(0, 8).map((p) => `<div class="item"><div class="grow" style="min-width:0"><span class="ell" style="display:block">${esc(p.file || 'Print')}</span><span class="muted">${esc(p.printer || '')} · ${fmtDate(p.started_at)} · ${durTxt(p.minutes)}</span></div><b class="num">${g(p.grams)}</b>${p.cost != null ? `<span class="muted" style="margin-left:8px">${eur(p.cost)}</span>` : ''}</div>`).join('')}</div>` : ''}`;
+}
 
 // staafdiagram dat met elke periode werkt (labels worden uitgedund bij veel staven)
 function statBars(buckets, vals, fmt, opts = {}) {
@@ -1284,6 +1469,8 @@ async function openSpool(id, onChange = () => {}) {
         ${s.notes ? `<div class="item"><span class="grow muted">Notitie</span>${esc(s.notes)}</div>` : ''}
       </div>
 
+      <h2>Verloop</h2>
+      <div class="card" id="tl"><div class="small muted">Laden…</div></div>
       <h2>Geschiedenis</h2>
       <div class="card list small">${history.map((h) => `<div class="item"><div class="grow">${fmtDate(h.created_at)} · ${esc(h.source)}<div class="muted">${esc(h.actor || '')}${h.note ? ` · ${esc(h.note)}` : ''}</div></div><b class="num">${h.delta > 0 ? '+' : ''}${g(h.delta)}</b><span class="muted num" style="min-width:64px;text-align:right">${g(h.weight_after)}</span></div>`).join('') || '<div class="empty">Geen geschiedenis</div>'}</div>
 
@@ -1298,6 +1485,7 @@ async function openSpool(id, onChange = () => {}) {
         ${can('admin') ? '<button class="btn danger" id="del">Verwijderen</button>' : ''}
       </div>` : ''}`;
 
+    api(`/spools/${id}/timeline`).then((tl) => { const box = $('#tl', sh.body); if (box) box.innerHTML = spoolTimeline(tl, s); }).catch(() => {});
     if (!ed) return;
     $$('[data-use]', sh.body).forEach((b) => (b.onclick = () => use(Number(b.dataset.use))));
     $('#use-btn', sh.body).onclick = () => { const n = num($('#use-g', sh.body).value); if (n > 0) use(n); };
@@ -1928,7 +2116,7 @@ async function printerDetail(p, onChange = () => {}) {
       <div class="chips" style="margin:14px 0 6px">${[7, 30, 90, 365].map((d) => `<a href="#" class="chip ${d === days ? 'on' : ''}" data-days="${d}">${d === 7 ? 'Week' : d === 30 ? 'Maand' : d === 90 ? '3 mnd' : 'Jaar'}</a>`).join('')}</div>
       <div class="card stack"><div class="small muted">Printuren per dag · ${nf(st.hours.reduce((a, b) => a + b, 0), 1)} u, ${st.prints.reduce((a, b) => a + b, 0)} prints</div>${statBars(buckets, st.hours, (v) => `${nf(v, 1)}u`)}</div>
       <h2>Laatste prints</h2>
-      <div class="card list pad0">${jobs.map((j) => `<div class="item"><div class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(j.file || 'Print')}</b><div class="small muted">${clockTime(j.started_at)} · ${durTxt(j.minutes)}${j.total_layers ? ` · ${j.total_layers} lagen` : ''}${j.grams ? ` · ${g(j.grams)}` : ''}${j.error ? ` · fout ${esc(j.error)}` : ''}</div></div><span class="pill ${JOB[j.status]?.[0] || ''}">${JOB[j.status]?.[1] || esc(j.status)}</span></div>`).join('') || '<div class="empty">Nog geen prints geregistreerd. Ze verschijnen hier vanaf nu automatisch.</div>'}</div>
+      <div class="card list pad0">${jobs.map((j) => `<div class="item"><div class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(j.file || 'Print')}</b><div class="small muted">${clockTime(j.started_at)} · ${durTxt(j.minutes)}${j.total_layers ? ` · ${j.total_layers} lagen` : ''}${j.grams ? ` · ${g(j.grams)}` : ''}${j.error ? ` · fout ${esc(j.error)}` : ''}</div>${j.cost_total != null ? `<div class="small"><b>${eur(j.cost_total)}</b> <span class="muted">(filament ${j.cost_filament != null ? eur(j.cost_filament) : '—'} · stroom ${j.cost_energy != null ? eur(j.cost_energy) : '—'})</span></div>` : ''}</div><span class="pill ${JOB[j.status]?.[0] || ''}">${JOB[j.status]?.[1] || esc(j.status)}</span></div>`).join('') || '<div class="empty">Nog geen prints geregistreerd. Ze verschijnen hier vanaf nu automatisch.</div>'}</div>
       ${can('admin') ? `<details class="section" style="margin-top:12px"><summary>Urenteller instellen</summary><form class="stack" id="cnt">
         <div class="small muted">De app telt de uren zelf vanaf het moment dat de printer gekoppeld is. Wil je het totaal laten kloppen met de printer? Vul de printuren in die de printer zelf toont (Bambu: Instellingen → Apparaat → Printtijd, of in Bambu Handy).</div>
         <label class="field"><span>Printuren volgens de printer</span><input type="number" step="0.1" min="0" name="base_print_hours" value="${c.print_hours}"></label>
@@ -2078,6 +2266,8 @@ async function editPrinter(p = { enabled: true, model: 'P1S' }) {
       </div>
       <label class="field"><span>Access code ${p.has_access_code ? '(ingesteld, leeg laten = ongewijzigd)' : ''}</span><input type="password" name="access_code" autocomplete="off" ${p.id ? '' : 'required'}>
         <span class="hint">Printer: Instellingen → WLAN → LAN Only (aan) → Access Code. Zet ook Developer Mode aan.</span></label>
+      <label class="field"><span>Gemiddeld verbruik tijdens printen (W)</span><input type="number" name="power_w" min="0" max="3000" value="${p.power_w ?? ''}" placeholder="standaard ${p.power_default ?? 100} W">
+        <span class="hint">Voor de stroomkosten per print. Stroomprijs stel je in bij Instellingen → Algemeen.</span></label>
       <label class="row"><input type="checkbox" name="enabled" ${p.enabled ? 'checked' : ''}> Koppeling actief</label>
       <input type="hidden" name="vendor" value="bambulab">
       <div class="card small hidden" id="testres"></div>
@@ -2148,6 +2338,7 @@ VIEWS.meldingen = async (view) => {
 // ================================================================== locaties
 VIEWS.locaties = async (view) => {
   await loadRefs();
+  const boxes = Object.fromEntries((await api('/drybox').catch(() => [])).map((b) => [b.id, b]));
   const kinds = { opslag: 'Opslag', droogbox: 'Droogbox', printer: 'Printer (extern)', ams: 'AMS-slot' };
   const ed = can('editor');
   const users = can('admin') ? await api('/users').catch(() => []) : [];
@@ -2159,6 +2350,8 @@ VIEWS.locaties = async (view) => {
       <div class="item ${sub ? 'sub' : ''}">${sub ? '' : `<span class="cat-ic sm">${icon(l.kind === 'droogbox' ? 'drop' : 'home')}</span>`}
         <div class="grow"><a href="#/voorraad?loc=${l.id}"><b>${esc(l.name)}</b></a>
           <div class="small muted">${kinds[l.kind] || l.kind}${!sub && l.owner ? ` · eigenaar <b>${esc(l.owner)}</b>` : ''} · ${cnt(sub ? l.spool_count : l.total_spools, sub ? l.item_count : l.total_items)}</div></div>
+        ${boxes[l.id] ? `<span class="pill ${boxes[l.id].too_humid ? 'warn' : 'ok'}" title="${boxes[l.id].sensor_at ? `bijgewerkt ${ago(boxes[l.id].sensor_at)}` : 'nog geen meting'}">${boxes[l.id].humidity != null ? `${nf(boxes[l.id].humidity, 0)}%` : '—'}${boxes[l.id].temperature != null ? ` · ${nf(boxes[l.id].temperature, 1)}°C` : ''}</span>` : ''}
+        ${ed && l.kind === 'droogbox' ? `<button class="icon-btn sm" data-sens="${l.id}" title="Sensoren uit Home Assistant">${icon('drop')}</button>` : ''}
         ${ed && !l.printer_id ? `${sub ? '' : `<button class="icon-btn sm" data-addsub="${l.id}" title="Sublocatie toevoegen">${icon('plus')}</button>`}<button class="btn sm ghost" data-lid="${l.id}">Wijzig</button>` : ''}</div>`;
   view.innerHTML = `
     ${ed ? `<div class="row" style="margin-bottom:12px"><button class="btn grad" id="newloc">${icon('plus')} Hoofdlocatie</button></div>` : ''}
@@ -2198,7 +2391,35 @@ VIEWS.locaties = async (view) => {
   $('#newloc')?.addEventListener('click', () => edit({ name: '', kind: 'opslag', sort: 0, parent_id: null, owner_user_id: state.me?.id }));
   $$('[data-addsub]').forEach((b) => (b.onclick = () => edit({ name: '', kind: 'opslag', sort: 0, parent_id: Number(b.dataset.addsub) })));
   $$('[data-lid]').forEach((b) => (b.onclick = () => edit(state.locations.find((x) => x.id === Number(b.dataset.lid)))));
+  $$('[data-sens]').forEach((b) => (b.onclick = () => sensorSheet(state.locations.find((x) => x.id === Number(b.dataset.sens)), boxes[Number(b.dataset.sens)])));
 };
+
+async function sensorSheet(l, cur = {}) {
+  const sh = sheet(`${head(`${esc(l.name)}: sensoren`, 'Luchtvochtigheid en temperatuur uit Home Assistant')}<div class="empty">Sensoren ophalen…</div>`);
+  let r;
+  try { r = await api('/ha/sensors'); } catch (e) { sh.body.innerHTML = `${head(`${esc(l.name)}: sensoren`)}<div class="card warn-t">${esc(e.message)}</div>`; return; }
+  if (!r.configured) {
+    sh.body.innerHTML = `${head(`${esc(l.name)}: sensoren`)}<div class="card stack"><div>Home Assistant is nog niet gekoppeld.</div>
+      <div class="small muted">Vul bij Instellingen → Home Assistant het adres en een langdurig toegangstoken in. In de Home Assistant-add-on gaat dit vanzelf.</div>
+      ${can('admin') ? '<a class="btn primary" href="#/instellingen?tab=ha">Naar instellingen</a>' : ''}</div>`;
+    return;
+  }
+  const opts = (kind, val) => `<option value="">— geen —</option>${r.sensors.filter((x) => x.kind === kind).map((x) => `<option value="${esc(x.entity_id)}" ${x.entity_id === val ? 'selected' : ''}>${esc(x.name)} (${esc(x.state)}${esc(x.unit || '')})</option>`).join('')}`;
+  sh.body.innerHTML = `${head(`${esc(l.name)}: sensoren`, 'Luchtvochtigheid en temperatuur uit Home Assistant')}
+    <form class="stack" id="sf">
+      <label class="field"><span>Luchtvochtigheid</span><select name="humidity_entity">${opts('humidity', cur?.humidity_entity)}</select></label>
+      <label class="field"><span>Temperatuur</span><select name="temp_entity">${opts('temperature', cur?.temp_entity)}</select></label>
+      <label class="field"><span>Waarschuwen boven (% luchtvochtigheid)</span><input type="number" name="humidity_max" min="1" max="100" value="${cur?.humidity_max ?? 30}">
+        <span class="hint">Voor de meeste filamenten is onder 20–30% goed; nylon en TPU liever onder 15%.</span></label>
+      <button class="btn primary block">Opslaan</button></form>`;
+  $('#sf', sh.body).onsubmit = async (e) => {
+    e.preventDefault();
+    const d = formData(e.target);
+    const res = await run(() => api(`/locations/${l.id}/sensors`, { method: 'PUT', body: d }), 'Opgeslagen');
+    sh.close(); render();
+    if (res?.humidity != null) toast(`${l.name}: ${nf(res.humidity, 0)}% luchtvochtigheid`);
+  };
+}
 
 // ================================================================== vrienden
 const swatchOf = (x) => colorBg({ color_hex: x.color_hex, color_hexes: x.color_hexes, color_mode: x.color_mode });
@@ -2262,6 +2483,39 @@ function bindAsk(root, friends) {
     askSheet(d, friends.find((f) => f.id === d.fid)?.name || 'vriend');
   }));
 }
+
+VIEWS.vriendvoorraad = async (view, params) => {
+  $('#title').textContent = 'Bij vrienden';
+  const cat = params.get('cat'), mat = params.get('mat');
+  view.innerHTML = `<div class="stack"><div class="row wrap"><input type="search" id="vq" class="grow" placeholder="Zoek bij al je vrienden: kleur, materiaal, nozzle, artikelcode…">
+    <button class="icon-btn" id="vrf" title="Vernieuwen">${icon('refresh')}</button></div><div id="vres" class="stack"><div class="small muted">Voorraad van je vrienden ophalen…</div></div></div>`;
+  let data = await loadFriendStock();
+  const friends = (await api('/friends').catch(() => ({ friends: [] }))).friends;
+  const draw = () => {
+    if (!data) { $('#vres').innerHTML = '<div class="card empty">Kon de voorraad van je vrienden niet ophalen</div>'; return; }
+    const q = $('#vq').value.trim().toLowerCase();
+    const hit = (x) => !q || JSON.stringify(x).toLowerCase().includes(q);
+    const showF = !cat || cat === 'filament', showI = !cat || cat !== 'filament';
+    const rows = [];
+    for (const fr of data.friends) {
+      const f = { id: fr.friend_id, name: fr.friend };
+      if (showF) fr.filaments.filter((x) => (!mat || x.material === mat) && hit(x)).forEach((x) => rows.push({ k: 'f', fr: f, x, g: x.material || 'Overig' }));
+      if (showI) fr.items.filter((x) => (!cat || (x.category || 'Overig').split(' › ')[0] === cat) && hit(x)).forEach((x) => rows.push({ k: 'i', fr: f, x, g: (x.category || 'Overig').split(' › ')[0] }));
+    }
+    const groups = {};
+    rows.forEach((r) => (groups[r.k === 'f' ? `Filament · ${r.g}` : r.g] ||= []).push(r));
+    const down = data.friends.filter((fr) => !fr.ok);
+    $('#vres').innerHTML = (down.length ? `<div class="small warn-t">Niet bereikbaar: ${down.map((x) => esc(x.friend)).join(', ')}</div>` : '')
+      + (!data.friends.length ? `<div class="card empty">Nog geen vrienden gekoppeld. <a href="#/vrienden">Vrienden koppelen</a></div>` : '')
+      + Object.entries(groups).sort((a, b) => a[0].localeCompare(b[0])).map(([g, rs]) => `<h2>${esc(g)} <span class="muted" style="font-weight:500">(${rs.length})</span></h2>
+        <div class="card list pad0">${rs.map((r) => `<div class="fwrap"><div class="tiny muted" style="padding:8px 14px 0"><b>${esc(r.fr.name)}</b></div>${r.k === 'f' ? friendFilamentRow(r.fr, r.x) : friendItemRow(r.fr, r.x)}</div>`).join('')}</div>`).join('')
+      + (data.friends.length && !rows.length ? '<div class="card empty">Niets gevonden bij je vrienden</div>' : '');
+    bindAsk($('#vres'), friends);
+  };
+  draw();
+  let t; $('#vq').addEventListener('input', () => { clearTimeout(t); t = setTimeout(draw, 200); });
+  $('#vrf').onclick = async () => { $('#vres').innerHTML = '<div class="small muted">Vernieuwen…</div>'; data = await loadFriendStock(true); draw(); };
+};
 
 VIEWS.vrienden = async (view, params) => {
   await loadCats().catch(() => {});
@@ -3464,6 +3718,25 @@ async function twoFactorBox(el) {
 }
 
 const urlB64ToUint8 = (b64) => { const p = '='.repeat((4 - (b64.length % 4)) % 4); const raw = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...raw].map((c) => c.charCodeAt(0))); };
+const deviceName = () => {
+  const ua = navigator.userAgent;
+  const dev = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : 'toestel';
+  const br = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
+  const pwa = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  return `${dev}${br ? ` · ${br}` : ''}${pwa ? ' · app' : ''}`;
+};
+/** Zorgt dat het abonnement van dit toestel bij de server bekend is en bij de huidige sleutel hoort
+ *  (na verhuizen, terugzetten van een back-up of een nieuwe installatie hoort het anders bij een oude sleutel). */
+async function pushEnsure(reg, sub) {
+  const { key } = await api('/push/key');
+  const want = urlB64ToUint8(key);
+  const have = sub?.options?.applicationServerKey ? new Uint8Array(sub.options.applicationServerKey) : null;
+  if (sub && have && (have.length !== want.length || have.some((b, i) => b !== want[i]))) { await sub.unsubscribe().catch(() => {}); sub = null; }
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: want });
+  const j = sub.toJSON();
+  await api('/push/subscribe', { body: { endpoint: j.endpoint, keys: j.keys, device: deviceName() } });
+  return sub;
+}
 async function pushBox(el) {
   const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !INGRESS;
   let sub = null;
@@ -3474,21 +3747,31 @@ async function pushBox(el) {
     <div class="small muted">${!supported ? (INGRESS ? 'In de Home Assistant-app regelt Home Assistant de meldingen. Open SpoolBunker via het directe adres (poort 8000) om pushmeldingen op dit toestel aan te zetten.' : 'Deze browser ondersteunt geen pushmeldingen.')
       : ios && !standalone ? 'Op de iPhone werken pushmeldingen alleen als je SpoolBunker op je beginscherm zet: deel-knop → "Zet op beginscherm", en open de app daarvandaan.'
         : 'Ontvang meldingen (bijna op, aanbiedingen, spoedverzoeken …) ook als de app dicht is. Welke soorten, stel je in bij Meldingen.'}</div>
-    ${supported ? `<div class="row wrap">${sub ? '<button class="btn" id="ptest">Testmelding</button><button class="btn danger" id="poff">Uitzetten</button>' : `<button class="btn grad" id="pon">${icon('bell')} Aanzetten</button>`}</div>` : ''}</div>`;
+    ${supported ? `<div class="row wrap">${sub ? '<button class="btn" id="ptest">Testmelding</button><button class="btn danger" id="poff">Uitzetten</button>' : `<button class="btn grad" id="pon">${icon('bell')} Aanzetten</button>`}</div><div id="pres" class="list"></div>` : ''}</div>`;
+  if (sub && Notification.permission === 'granted') navigator.serviceWorker.ready.then((reg) => pushEnsure(reg, sub)).catch(() => {});
   $('#pon', el)?.addEventListener('click', async () => {
     try {
       const perm = await Notification.requestPermission();
       if (perm !== 'granted') return toast('Meldingen zijn geweigerd in de browser', true);
-      const { key } = await api('/push/key');
       const reg = await navigator.serviceWorker.ready;
-      const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(key) });
-      const j = s.toJSON();
-      await api('/push/subscribe', { body: { endpoint: j.endpoint, keys: j.keys, device: `${navigator.platform || ''} ${/Mobile/.test(navigator.userAgent) ? 'mobiel' : ''}`.trim() } });
+      await pushEnsure(reg, await reg.pushManager.getSubscription());
       toast('Pushmeldingen staan aan'); pushBox(el);
     } catch (e) { toast(`Aanzetten mislukt: ${e.message}`, true); }
   });
   $('#poff', el)?.addEventListener('click', async () => { await api('/push/unsubscribe', { body: { endpoint: sub.endpoint } }).catch(() => {}); await sub.unsubscribe(); toast('Uitgezet'); pushBox(el); });
-  $('#ptest', el)?.addEventListener('click', async () => { const r = await run(() => api('/push/test', { method: 'POST' })); toast(r.ok ? 'Testmelding verstuurd' : `Versturen mislukt (code ${r.codes.join(', ')})`, !r.ok); });
+  $('#ptest', el)?.addEventListener('click', async () => {
+    const out = $('#pres', el);
+    out.innerHTML = '<div class="small muted">Versturen…</div>';
+    try {
+      if (Notification.permission !== 'granted') throw new Error('Meldingen staan uit voor deze app in de instellingen van je toestel of browser.');
+      const reg = await navigator.serviceWorker.ready;
+      await pushEnsure(reg, await reg.pushManager.getSubscription());   // eerst repareren als het abonnement verouderd is
+      const r = await api('/push/test', { method: 'POST' });
+      out.innerHTML = (r.results || []).map((x) => `<div class="item" style="padding:8px 0"><span class="pill ${x.ok ? 'ok' : 'warn'}">${x.ok ? 'gelukt' : 'mislukt'}</span>
+        <div class="grow"><b>${esc(x.device || 'toestel')}</b><div class="small ${x.ok ? 'muted' : ''}">${esc(x.message)}</div></div></div>`).join('')
+        + (r.ok ? '<div class="small muted">Zie je geen melding? Controleer of meldingen voor SpoolBunker aan staan in de instellingen van je toestel, en of Focus/Niet storen uit staat.</div>' : '');
+    } catch (e) { out.innerHTML = `<div class="small" style="color:var(--danger)">${esc(e.message)}</div>`; }
+  });
 }
 
 // ================================================================== instellingen
@@ -3520,8 +3803,13 @@ const SETTINGS_TABS = {
       </div>` : ''}
       <h2>${st.id ? 'Andere code invoeren (verlengen of upgraden)' : 'Code invoeren'}</h2>
       <div class="card">${licenseCodeForm()}</div>
-      ${st.id ? '<div class="row wrap" style="margin-top:12px"><button class="btn" id="lcheck">Online controleren</button><button class="btn danger" id="ldel">Licentie verwijderen</button></div>' : ''}`;
+      ${st.id ? '<div class="row wrap" style="margin-top:12px"><button class="btn" id="lcheck">Online controleren</button><button class="btn danger" id="ldel">Licentie verwijderen</button></div>' : ''}
+      <h2>Verbetering van SpoolBunker</h2>
+      <div class="card list pad0"><label class="switch"><div class="grow"><b>Foutrapporten automatisch versturen</b><div class="small muted">Gaat er iets mis, dan krijgen de ontwikkelaars anoniem de soort fout en de plek in de code. Geen namen, voorraad of instellingen.</div></div><input type="checkbox" id="errrep"></label></div>
+      <div class="small muted" style="margin:8px 4px">Eén keer per dag gaan er anonieme aantallen naar de ontwikkelaars (zoals het aantal rollen en welke schermen gebruikt worden), zonder namen.</div>`;
     bindLicenseForm(el, () => SETTINGS_TABS.licentie(el));
+    api('/settings').then(({ settings: s }) => { const c = $('#errrep', el); if (!c) return; c.checked = s.error_reports !== false;
+      c.onchange = async () => { await api('/settings', { method: 'PUT', body: { error_reports: c.checked } }); if (state.meta) state.meta.error_reports = c.checked; toast('Opgeslagen'); }; }).catch(() => {});
     $('#lcheck', el)?.addEventListener('click', async () => { const r = await run(() => api('/license/check', { method: 'POST' })); toast(r.checked ? 'Online gecontroleerd' : 'Geen licentieserver ingesteld of niet bereikbaar; de licentie blijft gewoon werken'); SETTINGS_TABS.licentie(el); });
     $('#ldel', el)?.addEventListener('click', async () => { if (!(await confirmBox('Licentie verwijderen? Daarna is de app pas weer te gebruiken met een geldige code.'))) return; await run(() => api('/license', { method: 'DELETE' })); state.meta = await api('/meta'); render(); });
   },
@@ -3684,6 +3972,12 @@ const SETTINGS_TABS = {
         <div class="two"><label class="field"><span>Waarschuwen als een rol langer open is dan (dagen)</span><input type="number" name="open_warn_days" value="${s.open_warn_days ?? 90}"></label>
         <label class="field"><span>Uitlenen: standaard terug na (dagen)</span><input type="number" name="loan_default_days" value="${s.loan_default_days ?? 14}"></label></div>
       </div></details>
+      <details class="section" open><summary>${icon('chart')} Voorspelling en kosten</summary><div class="stack">
+        <div class="two"><label class="field"><span>Waarschuwen als filament op is binnen (dagen)</span><input type="number" min="1" max="365" name="forecast_days" value="${s.forecast_days ?? 14}"></label>
+        <label class="field"><span>Stroomprijs (€ per kWh, incl. BTW)</span><input type="number" step="0.01" min="0" name="energy_price_kwh" value="${s.energy_price_kwh ?? 0.30}"></label></div>
+        <label class="row"><input type="checkbox" name="forecast_auto_order" ${s.forecast_auto_order ? 'checked' : ''}> Filament dat binnen die tijd op is automatisch op de bestellijst zetten</label>
+        <span class="hint">De voorspelling gebruikt je verbruik van de afgelopen 60 dagen. Kosten per print = gebruikte gram × kostprijs van de rol + printtijd × vermogen van de printer × stroomprijs.</span>
+      </div></details>
       <details class="section" open><summary>${icon('cart')} Inkoop en prijsalarm</summary><div class="stack">
         <label class="row"><input type="checkbox" name="price_alert_enabled" ${s.price_alert_enabled !== false ? 'checked' : ''}> Prijsalarm: melding bij een aanbieding in de webshop</label>
         <div class="two"><label class="field"><span>Melding vanaf (% goedkoper)</span><input type="number" name="price_alert_min_pct" value="${s.price_alert_min_pct ?? 5}"></label>
@@ -3742,12 +4036,24 @@ const SETTINGS_TABS = {
           <label class="field"><span>Discovery-prefix</span><input type="text" name="ha_prefix" value="${esc(s.ha_prefix || 'homeassistant')}"></label>
           <div class="small muted">Alle gebeurtenissen (rol gewisseld, bijna op, gewogen, print klaar …) gaan altijd naar <span class="code" style="padding:1px 6px">${esc(s.mqtt_base || 'filamentvoorraad')}/event</span> en de entiteit <span class="code" style="padding:1px 6px">event.filamentvoorraad_gebeurtenis</span>.</div>
         </div></details>
+        <details class="section" open><summary>Sensoren uitlezen (droogbox)</summary><div class="stack">
+          ${INGRESS || state.meta?.install_mode === 'homeassistant' ? '<div class="small muted">In de Home Assistant-add-on leest SpoolBunker de sensoren vanzelf uit; je hoeft hier niets in te vullen.</div>' : ''}
+          <div class="two"><label class="field"><span>Adres van Home Assistant</span><input type="text" name="hass_api_url" value="${esc(s.hass_api_url || '')}" placeholder="http://192.168.1.10:8123"></label>
+          <label class="field"><span>Langdurig toegangstoken</span><input type="password" name="hass_api_token" value="${esc(s.hass_api_token || '')}" autocomplete="new-password"></label></div>
+          <span class="hint">Token maken in Home Assistant: je profiel → Beveiliging → Langdurige toegangstokens. Daarna koppel je bij Locaties een sensor aan een droogbox.</span>
+          <div class="row"><button type="button" class="btn sm" id="hatest">Verbinding testen</button><span class="small" id="hares"></span></div>
+        </div></details>
         <button class="btn primary block">Opslaan en verbinden</button>
       </form>`;
     $('#f', el).onsubmit = async (e) => {
       e.preventDefault();
       await run(() => api('/settings', { method: 'PUT', body: formData(e.target) }), 'Opgeslagen');
       setTimeout(() => SETTINGS_TABS.ha(el), 2500);
+    };
+    $('#hatest', el).onclick = async () => {
+      await api('/settings', { method: 'PUT', body: { hass_api_url: $('[name=hass_api_url]', el).value.trim(), hass_api_token: $('[name=hass_api_token]', el).value } }).catch(() => {});
+      const t = await api('/ha/test', { body: {} }).catch((e2) => ({ ok: false, message: e2.message }));
+      $('#hares', el).innerHTML = t.ok ? '<span style="color:var(--accent)">✓ Verbonden</span>' : `<span class="warn-t">${esc(t.message)}</span>`;
     };
   },
 

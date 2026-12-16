@@ -10,6 +10,7 @@ log = logging.getLogger("taken")
 _last: dict[str, str] = {}
 _started = time.time()
 _last_stats_try = [0.0]
+_last_lic_try = [0.0]
 
 
 def _due_daily(name: str, hhmm: str) -> bool:
@@ -33,6 +34,10 @@ def tick() -> None:
         from . import hub
         if int(time.time()) % 600 < 60:   # elke 10 minuten: antwoorden/nieuwe meldingen ophalen, wachtrij versturen
             hub.poll()
+        # elk uur: is de licentie op de centrale server aangepast? (ook als hij verlopen is)
+        if time.time() - _last_lic_try[0] > 3600 and time.time() - _started > 60:
+            _last_lic_try[0] = time.time()
+            hub.refresh_license()
         # één keer per dag anonieme aantallen (eerste keer kort na het opstarten)
         if time.time() - float(hub.state().get("stats_at") or 0) > 86400 and time.time() - _started > 120 \
                 and time.time() - _last_stats_try[0] > 3600:
@@ -40,6 +45,12 @@ def tick() -> None:
             hub.push_stats()
     except Exception:  # noqa: BLE001
         log.exception("Centrale server bijwerken mislukt")
+    if int(time.time()) % 300 < 60:   # elke 5 minuten: droogbox-sensoren uit Home Assistant
+        try:
+            from . import ha_api
+            ha_api.poll_dryboxes()
+        except Exception:  # noqa: BLE001
+            log.exception("Droogbox-sensoren lezen mislukt")
     try:
         from . import license as lic
         lic.online_check()   # doet zelf niets als het minder dan 30 dagen geleden is of geen server is ingesteld
@@ -53,6 +64,10 @@ def tick() -> None:
     if appsettings.get("backup_enabled") and _due_daily("backup", appsettings.get("backup_time")):
         from . import backup
         backup.run("automatisch")
+    if _due_daily("forecast", "07:20"):
+        from . import forecast
+        with SessionLocal() as db:
+            forecast.auto_order(db)
     if _due_daily("prices", f"{int(appsettings.get('price_check_hour') or 7):02d}:05"):
         from . import shopping
         with SessionLocal() as db:

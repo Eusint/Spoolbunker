@@ -1,5 +1,48 @@
 # Wijzigingen
 
+## 3.12.0
+
+**Voorraad bij vrienden**
+- In het menu onder Voorraad staat nu **Bij vrienden**: alles wat je gekoppelde vrienden met je delen, in dezelfde indeling (Filament per materiaal, Platen, Nozzles & hotends, Onderdelen …), met per regel van wie het is en een knop om het te vragen.
+
+**Rolgeschiedenis**
+- Bij een rol zie je onder *Verloop* een grafiek van het gewicht door de tijd, en in welke prints de rol is gebruikt (met gram en kosten).
+
+**Voorspelling**
+- SpoolBunker rekent uit wanneer een filament op is, op basis van je verbruik van de afgelopen 60 dagen. Nieuw overzichtsblok *Binnenkort op* (aanzetten via Overzicht aanpassen).
+- Optioneel: filament dat binnen X dagen op is automatisch op de bestellijst (Instellingen → Algemeen → Voorspelling en kosten).
+
+**Kosten per print**
+- Elke print krijgt kosten: filament (gebruikte gram × kostprijs van de rol) + stroom (printtijd × vermogen × stroomprijs). Zichtbaar bij de printgeschiedenis van een printer en bij de rol.
+- Stroomprijs instellen bij Instellingen → Algemeen; vermogen per printer bij de printer (standaard per model).
+
+**Droogbox-sensoren**
+- Koppel een luchtvochtigheids- en temperatuursensor uit Home Assistant aan een droogbox (Locaties → druppel-knop). Je ziet de waarden bij de locatie en in het nieuwe overzichtsblok *Droogboxen*, en krijgt een melding als de luchtvochtigheid boven je grens komt.
+- In de Home Assistant-add-on werkt dit vanzelf; bij Proxmox/Docker vul je bij Instellingen → Home Assistant het adres en een token in.
+
+**Offline**
+- Geen verbinding? De app toont de laatst bekende voorraad, met een balk onderin. Verbruik afboeken, wegen, verplaatsen en artikelen bijwerken wordt bewaard en verstuurd zodra er weer verbinding is.
+
+**Aankondigingen**
+- Berichten van de ontwikkelaars (bijvoorbeeld een nieuwe versie) verschijnen als melding en als balk bovenaan het overzicht. Wegklikken kan.
+
+## 3.11.1
+
+**Pushmeldingen**
+- Opgelost: op de iPhone (en soms andere toestellen) kwam de testmelding niet aan. Apple weigerde de afzender `admin@spoolbunker.local`; SpoolBunker gebruikt nu automatisch een geldig adres (je eigen https-adres als dat bij Instellingen → Algemeen is ingevuld) en een kortere geldigheid van de ondertekening.
+- Na een verhuizing, een teruggezette back-up of een nieuwe installatie hoort het abonnement van een toestel soms nog bij een oude sleutel. De app herkent dat nu en meldt het toestel vanzelf opnieuw aan.
+- **Testmelding** laat per toestel zien of het gelukt is, en zo niet, waarom (pushdienst niet bereikbaar, toestel afgemeld, afzender geweigerd …).
+
+## 3.11.0
+
+- **Foutrapporten**: gaat er iets mis (op de server of in de app), dan krijgen de ontwikkelaars automatisch en anoniem de soort fout en de plek in de code. Geen namen, voorraad of instellingen; e-mailadressen, getallen en teksten tussen aanhalingstekens worden eruit gehaald. Uit te zetten bij Instellingen → Licentie.
+- **Gebruik per functie**: de dagelijkse anonieme statistieken tellen nu ook welke schermen gebruikt worden en welke functies aan staan (printers, weegschalen, back-up enz.), alleen als aantallen.
+- Bij een onverwachte fout krijg je nu een nette melding in plaats van een lege pagina.
+
+## 3.10.0
+
+- **Licentie aangepast op de hub?** Verandert de naam of de looptijd van je licentie (bijvoorbeeld een verlenging), dan neemt SpoolBunker de nieuwe code binnen een uur vanzelf over, ook als de oude code al verlopen is. Je krijgt daar een melding van.
+
 ## 3.9.0
 
 **Ontwikkelaarshub**

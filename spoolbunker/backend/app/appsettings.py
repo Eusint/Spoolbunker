@@ -17,6 +17,8 @@ NOTIFY_TYPES = {
     "print_finished": "Print klaar of mislukt",
     "printer_offline": "Printer offline/online",
     "system": "Systeem en updates",
+    "drybox": "Droogbox te vochtig",
+    "announcement": "Aankondigingen van SpoolBunker",
     "friend_request": "Spoedverzoek of bericht van een vriend",
     "feedback": "Hulp & feedback (antwoorden van ontwikkelaars)",
     "price_alert": "Prijsalarm (aanbieding in de webshop)",
@@ -55,6 +57,12 @@ DEFAULTS = {
     "notification_retention_days": 90,
     # automatische back-up (SMB, bv. Synology)
     "backup_enabled": False,
+    "error_reports": True,            # fouten anoniem naar de ontwikkelaars sturen
+    "energy_price_kwh": 0.30,         # stroomprijs voor kosten per print (incl. BTW)
+    "forecast_days": 14,              # waarschuwen als een filament binnen zoveel dagen op is
+    "forecast_auto_order": False,     # dan ook automatisch op de bestellijst
+    "hass_api_url": "",               # Home Assistant voor sensoren (leeg in de add-on: gaat automatisch)
+    "hass_api_token": "",
     "backup_time": "03:30",
     "backup_keep": 14,
     "backup_smb_host": "",            # bv. 192.168.20.5 of nas.local
@@ -74,14 +82,14 @@ DEFAULTS = {
     # pushmeldingen (Web Push, VAPID-sleutels worden automatisch gemaakt)
     "push_vapid_private": "",
     "push_vapid_public": "",
-    "push_contact": "mailto:admin@spoolbunker.local",
+    "push_contact": "",               # leeg = automatisch (Apple weigert .local-adressen)
     # labels
     "label_template": "standaard",    # standaard | compact
     "jobs_state": {},                 # laatste uitvoering van geplande taken
     # MQTT / Home Assistant
     **env.env_mqtt,
 }
-SECRET_KEYS = {"mqtt_password", "backup_smb_password", "push_vapid_private"}
+SECRET_KEYS = {"mqtt_password", "backup_smb_password", "push_vapid_private", "hass_api_token"}
 MQTT_KEYS = {k for k in DEFAULTS if k.startswith("mqtt_") or k.startswith("ha_")}
 
 _cache: dict | None = None

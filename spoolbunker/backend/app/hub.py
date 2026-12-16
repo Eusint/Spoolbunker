@@ -110,6 +110,8 @@ def perms(force: bool = False) -> dict:
         d["online"] = True
         if d.get("move_to"):
             _remember_move(d["move_to"])
+        if d.get("license_update"):
+            threading.Thread(target=refresh_license, daemon=True).start()
         save_state(perms={k: d.get(k) for k in ("developer", "feedback", "barcode_lookup", "barcode_contribute")})
     except HubError as e:
         d = {**(state().get("perms") or {"feedback": True}), "online": False, "error": str(e)}
@@ -160,6 +162,11 @@ def poll() -> None:
     if not lic.is_valid():
         return
     flush_outbox()
+    try:
+        from . import errors
+        errors.flush()
+    except Exception:  # noqa: BLE001
+        log.info("Foutrapporten versturen overgeslagen")
     s = state()
     try:
         d = call("GET", f"/v1/updates?since={urllib.parse.quote(s.get('since', ''))}", timeout=15)
@@ -197,6 +204,35 @@ def poll() -> None:
                             actions=[{"id": "open", "label": "Bekijken", "url": f"#/ontwikkelaar?ticket={m['number']}"}],
                             event_type="feedback_reply")
             save_state(dev_open=dv.get("open", 0))
+    fetch_announcements()
+
+
+def fetch_announcements() -> None:
+    """Aankondigingen van de ontwikkelaars (nieuwe versie, onderhoud …): één keer als melding, en als balk op het overzicht."""
+    try:
+        from .config import settings
+        anns = call("GET", f"/v1/announcements?mode={urllib.parse.quote(settings.install_mode)}", timeout=10)
+    except HubError:
+        return
+    if not isinstance(anns, list):
+        return
+    s = state()
+    seen = set(s.get("ann_seen") or [])
+    new = [a for a in anns if a.get("id") not in seen]
+    first = not s.get("ann_init")
+    save_state(announcements=anns[:20], ann_seen=sorted(seen | {a.get("id") for a in anns})[-300:], ann_init=True)
+    if first:   # eerste keer: geen stortvloed, alleen belangrijke
+        new = [a for a in new if a.get("level") in ("warn", "update")]
+    if not new:
+        return
+    from . import notify
+    from .db import SessionLocal
+    with SessionLocal() as db:
+        for a in new:
+            notify.send(db, "announcement", a.get("title", "Aankondiging")[:200],
+                        ((a.get("text") or "") + (f"\n{a['link']}" if a.get("link") else ""))[:600],
+                        level="warn" if a.get("level") == "warn" else "info",
+                        actions=[{"id": "open", "label": "Bekijken", "url": "#/"}], event_type="announcement")
 
 
 # ---------------------------------------------------------------- anonieme statistieken
@@ -233,19 +269,97 @@ def collect_stats(db) -> dict:
             "locations": db.scalar(select(func.count(Location.id))) or 0}
 
 
+_views_lock = threading.Lock()
+
+
+def add_views(views: dict) -> None:
+    with _views_lock:
+        cur = state().get("views") or {}
+        for k, v in list(views.items())[:60]:
+            k = "".join(ch for ch in str(k) if ch.isalnum() or ch in "-_")[:30]
+            if k and isinstance(v, (int, float)) and 0 < v < 100000:
+                cur[k] = cur.get(k, 0) + int(v)
+        save_state(views=cur)
+
+
+def collect_usage(db) -> dict:
+    """Welke functies worden gebruikt (ja/nee of aantallen), zonder inhoud."""
+    from sqlalchemy import func, select
+
+    from . import appsettings
+    from .config import settings
+    from .models import (Friend, GroupOrder, LabelPrinter, Loan, Order, Printer, PushSubscription, Reservation, Scale,
+                         ShoppingItem, User)
+    cnt = lambda m: db.scalar(select(func.count(m.id))) or 0
+    feats = {
+        "printers": cnt(Printer), "weegschalen": cnt(Scale), "labelprinters": cnt(LabelPrinter), "vrienden": cnt(Friend),
+        "uitlenen": cnt(Loan), "bestellingen": cnt(Order), "groepsbestellingen": cnt(GroupOrder), "reserveringen": cnt(Reservation),
+        "bestellijst": cnt(ShoppingItem), "pushmeldingen": cnt(PushSubscription),
+        "tweestaps": db.scalar(select(func.count(User.id)).where(User.totp_enabled.is_(True))) or 0,
+        "backup_auto": int(bool(appsettings.get("backup_enabled"))),
+        "backup_nas": int(bool(appsettings.get("backup_smb_host"))),
+        "home_assistant": int(settings.install_mode == "homeassistant" or bool(appsettings.get("mqtt_host"))),
+    }
+    return {"features": feats, "views": state().get("views") or {}}
+
+
 def push_stats() -> bool:
     if not lic.is_valid():
         return False
     from .db import SessionLocal
     with SessionLocal() as db:
         data = collect_stats(db)
+        try:
+            data["usage"] = collect_usage(db)
+        except Exception:  # noqa: BLE001
+            log.exception("Gebruik per functie verzamelen mislukt")
     try:
         call("POST", "/v1/stats", data, timeout=15)
-        save_state(stats_at=time.time())
+        with _views_lock:   # weergaven zijn verstuurd: opnieuw tellen
+            sent = (data.get("usage") or {}).get("views") or {}
+            cur = state().get("views") or {}
+            save_state(stats_at=time.time(), views={k: v - sent.get(k, 0) for k, v in cur.items() if v - sent.get(k, 0) > 0})
         return True
     except HubError as e:
         log.info("Statistieken versturen mislukt: %s", e)
         return False
+
+
+def refresh_license() -> bool:
+    """Is de licentie op de centrale server aangepast (naam, looptijd)? Dan de nieuwe code overnemen.
+    Werkt ook met een verlopen code, zodat een verlenging altijd aankomt."""
+    code = lic.current_code()
+    if not code:
+        return False
+    try:
+        d = call("POST", "/v1/license/refresh", {}, timeout=10)
+    except HubError:
+        return False
+    new = (d or {}).get("code")
+    if not new or lic.clean(new) == code:
+        return False
+    try:
+        old_d, new_d = lic.parse(code), lic.parse(new)
+    except lic.LicenseError:
+        return False
+    if new_d.get("id") != old_d.get("id") or int(new_d.get("rev") or 0) <= int(old_d.get("rev") or 0):
+        return False
+    try:
+        lic.activate(new)
+    except lic.LicenseError as e:
+        log.warning("Nieuwe licentiecode geweigerd: %s", e)
+        return False
+    log.info("Licentie bijgewerkt door de centrale server (revisie %s)", new_d.get("rev"))
+    try:
+        from . import notify
+        from .db import SessionLocal
+        with SessionLocal() as db:
+            notify.send(db, "system", "Licentie bijgewerkt",
+                        f"Op naam van {new_d.get('to')} · {'geldig tot ' + new_d['exp'] if new_d.get('exp') else 'levenslang'}",
+                        actions=[{"id": "open", "label": "Bekijken", "url": "#/instellingen?tab=licentie"}], event_type="license_updated")
+    except Exception:  # noqa: BLE001
+        log.exception("Melding licentie bijgewerkt mislukt")
+    return True
 
 
 def dev_session(name: str) -> dict:

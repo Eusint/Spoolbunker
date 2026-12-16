@@ -4,6 +4,10 @@ export const LANGS = { nl: 'Nederlands', en: 'English', de: 'Deutsch', pl: 'Pols
 const LOCALES = { nl: 'nl-NL', en: 'en-GB', de: 'de-DE', pl: 'pl-PL' };
 const DICT = {
  "en": {
+  "Bij vrienden": "Friends' stock",
+  "Binnenkort op": "Running out soon",
+  "Droogboxen": "Dry boxes",
+  "Verloop": "History",
   "Ontwikkelaarshub": "Developer hub",
   "Meldingen bekijken": "View reports",
   "Mijn meldingen": "My reports",
@@ -266,6 +270,10 @@ const DICT = {
   "Nieuwe versie beschikbaar": "New version available"
  },
  "de": {
+  "Bij vrienden": "Bei Freunden",
+  "Binnenkort op": "Bald leer",
+  "Droogboxen": "Trockenboxen",
+  "Verloop": "Verlauf",
   "Ontwikkelaarshub": "Entwickler-Hub",
   "Meldingen bekijken": "Meldungen ansehen",
   "Mijn meldingen": "Meine Meldungen",
@@ -528,6 +536,10 @@ const DICT = {
   "Nieuwe versie beschikbaar": "Neue Version verfügbar"
  },
  "pl": {
+  "Bij vrienden": "U znajomych",
+  "Binnenkort op": "Wkrótce się skończy",
+  "Droogboxen": "Suszarki",
+  "Verloop": "Przebieg",
   "Ontwikkelaarshub": "Centrum deweloperów",
   "Meldingen bekijken": "Przeglądaj zgłoszenia",
   "Mijn meldingen": "Moje zgłoszenia",

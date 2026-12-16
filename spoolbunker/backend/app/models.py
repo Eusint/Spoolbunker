@@ -124,6 +124,14 @@ class Location(Base):
     sort: Mapped[int] = mapped_column(Integer, default=0)
     parent_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)   # hoofdlocatie
     owner_user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)           # eigenaar (hoofdlocatie)
+    # droogbox: sensoren uit Home Assistant
+    humidity_entity: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    temp_entity: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    humidity_max: Mapped[float | None] = mapped_column(Float, nullable=True)
+    humidity: Mapped[float | None] = mapped_column(Float, nullable=True)
+    temperature: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sensor_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    humid_alerted: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=False)
 
 
 class Spool(Base):
@@ -250,6 +258,7 @@ class Printer(Base):
     online_seconds: Mapped[float] = mapped_column(Float, default=0)
     print_seconds: Mapped[float] = mapped_column(Float, default=0)
     base_print_hours: Mapped[float] = mapped_column(Float, default=0)
+    power_w: Mapped[float | None] = mapped_column(Float, nullable=True)   # gemiddeld verbruik tijdens printen (W)
     stats_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
@@ -266,6 +275,9 @@ class PrintJob(Base):
     total_layers: Mapped[int | None] = mapped_column(Integer, nullable=True)
     grams: Mapped[float | None] = mapped_column(Float, nullable=True)
     error: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    usage: Mapped[str | None] = mapped_column(Text, nullable=True, default="[]")  # [{spool_id, grams, cost}] per gebruikte rol
+    cost_filament: Mapped[float | None] = mapped_column(Float, nullable=True)
+    cost_energy: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
 class PrinterTray(Base):
