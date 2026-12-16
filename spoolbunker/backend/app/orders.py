@@ -368,6 +368,11 @@ def learn(db: Session, code: str, filament_id: int | None = None, item_id: int |
     b.spool_kind = spool_kind if filament_id and spool_kind in services.SPOOL_KINDS else None
     db.add(b)
     db.commit()
+    if filament_id and re.fullmatch(r"\d{8,14}", c):   # alleen echte EAN/UPC-barcodes delen
+        from . import barcode_catalog, hub
+        f = db.get(Filament, filament_id)
+        if f:
+            hub.barcode_contribute(c, barcode_catalog.product_of(f, b.spool_kind))
 
 
 def receive(db: Session, o: Order, line: OrderLine, actor: str | None, qty: int = 1) -> list[int]:

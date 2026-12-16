@@ -1,5 +1,5 @@
 // Service worker: app-shell offline beschikbaar, API altijd via netwerk.
-const CACHE = 'sb-v370';
+const CACHE = 'sb-v390';
 const SHELL = ['./', 'index.html', 'app.js', 'i18n.js', 'styles.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
@@ -13,7 +13,7 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/api/')) return;
+  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/api/') || url.pathname.includes('/devhub')) return;
   // netwerk eerst (altijd de nieuwste versie), cache als terugval
   e.respondWith(
     fetch(e.request)

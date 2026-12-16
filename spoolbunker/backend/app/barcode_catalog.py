@@ -100,6 +100,11 @@ def suggest(db: Session, code: str) -> dict:
         res = from_friends(db, code)
         if res:
             p, src = res
+        else:
+            from . import hub
+            hp = hub.barcode_lookup(code)
+            if hp:
+                p, src = hp, "SpoolBunker-database"
     if not p:
         return {"type": "unknown", "code": code}
     f = match_local(db, p)

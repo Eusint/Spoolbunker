@@ -385,3 +385,28 @@ pre.log { font-family: ui-monospace, Menlo, monospace; font-size: 12px; backgrou
 .cam.live .cam-badge { display: block; }
 .cam-err { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; font-size: 13px; color: var(--muted); }
 .cam.live .cam-err:empty, .cam.live .cam-err { display: none; }
+/* hulp & feedback */
+.sidebar a.fbbtn, .fbitem { color: var(--accent); font-weight: 700; }
+@media (prefers-color-scheme: dark) { .sidebar a.fbbtn, .fbitem { color: var(--link); } }
+.sidebar a.fbbtn { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.sheet.wide { max-width: 880px; }
+.seg.wrap { flex-wrap: wrap; }
+.fbthumb { width: 170px; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; background: var(--surface-2); flex: none; }
+.fbthumb img { width: 100%; height: 100%; object-fit: cover; object-position: top left; }
+.anwrap { border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: #000; }
+.anwrap canvas { width: 100%; height: auto; display: block; touch-action: none; cursor: crosshair; }
+.swb { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--border); cursor: pointer; padding: 0; }
+.swb.on { outline: 3px solid var(--text); outline-offset: 1px; }
+.fbgrid { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 14px; align-items: start; }
+.fbgrid .item.on { background: var(--surface-2); }
+@media (max-width: 860px) { .fbgrid { grid-template-columns: 1fr; } .fbthumb { width: 120px; } }
+.fbshot img { max-width: 100%; max-height: 360px; border-radius: 10px; border: 1px solid var(--border); display: block; }
+.section-title { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
+.chat { display: flex; flex-direction: column; gap: 8px; }
+.msg { max-width: 80%; padding: 9px 12px; border-radius: 14px; font-size: 14px; white-space: pre-wrap; background: var(--surface-2); align-self: flex-start; }
+.msg.me { background: var(--accent); color: #fff; align-self: flex-end; }
+.msg.note { align-self: center; background: transparent; border: 1px dashed var(--border); color: var(--muted); font-size: 13px; text-align: center; }
+.pill.sev-hoog { background: #e07a10; color: #fff; }
+.pill.sev-kritiek { background: #e0352b; color: #fff; }
+.pill.info { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.list a.fbitem { color: var(--link, var(--accent)); }

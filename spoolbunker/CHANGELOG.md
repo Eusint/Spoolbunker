@@ -1,5 +1,42 @@
 # Wijzigingen
 
+## 3.9.0
+
+**Ontwikkelaarshub**
+- Ontwikkelaars krijgen naast *Meldingen bekijken* een knop **Ontwikkelaarshub**. Die opent de hub in een nieuw tabblad en logt je automatisch in met je naam en licentie. Het adres van de centrale server blijft verborgen: alles loopt via je eigen SpoolBunker.
+- Wat je in de hub mag (meldingen, statistieken, licenties, systeem) stelt de beheerder per ontwikkelaar in.
+
+**Meldingen**
+- Past een ontwikkelaar de status aan of zet hij *opgelost in versie*, dan krijg je daar een bericht over. In het gesprek bij *Mijn meldingen* staat het als aparte notitie.
+- Wordt een melding aan jou toegewezen, dan krijg je een melding.
+
+**Statistieken**
+- Eén keer per dag stuurt SpoolBunker anonieme aantallen naar de centrale server: gebruikers, talen, rollen, platen, hotends, onderdelen, vriendkoppelingen, locaties en de soort installatie. Er gaan geen namen of andere gegevens mee.
+- Je gekozen taal wordt nu in je profiel bewaard en is daardoor op al je apparaten gelijk.
+
+## 3.8.1
+
+- De centrale server (hub) staat nu op een eigen adres, los van de app.
+- **Verhuisbaar**: verhuist de centrale server later naar een ander adres, dan nemen alle installaties het nieuwe adres automatisch (versleuteld) over; daar is geen nieuwe app-versie voor nodig.
+
+## 3.8.0
+
+**Hulp & feedback**
+- Nieuwe knop **Hulp & feedback** onderaan in de zijbalk (telefoon: onder *Meer*). Meld een bug, idee, spelfout of vraag, met ernst, omschrijving en een **schermafbeelding van het scherm waar je was**.
+- **Aantekeningen** op de schermafbeelding: pen, cirkel, pijl, kader, tekst en vervagen (om iets onleesbaar te maken), in vijf kleuren, met ongedaan maken.
+- Elke melding krijgt een **doorlopend volgnummer** (SB-0100, SB-0101 …) van de centrale SpoolBunker-server, voor alle installaties samen.
+- Bij *Mijn meldingen* zie je de status en kun je berichten uitwisselen met de ontwikkelaars; antwoorden komen ook binnen als melding.
+- Geen verbinding? De melding wordt bewaard en automatisch verstuurd zodra het weer kan.
+- Werkt overal: zelf gehost, Docker, Home Assistant en als telefoon-app (PWA). De browser praat nooit rechtstreeks met de centrale server; dat doet je eigen SpoolBunker-server.
+
+**Meldingen bekijken (ontwikkelaars)**
+- Alleen zichtbaar als je licentie op de centrale server als ontwikkelaar is toegewezen (en je beheerder bent). Anderen zien deze knop en de meldingen van anderen niet.
+- Filteren (open, mij toegewezen, in behandeling, opgelost), zoeken, status, ernst, soort, toewijzen aan een ontwikkelaar, *opgelost in versie*, accorderen/afwijzen en een gesprek met de melder. Nieuwe meldingen en reacties komen binnen als melding.
+
+**Gedeelde barcodedatabase**
+- Scan je een doos die SpoolBunker nog niet kent, dan wordt ook in de centrale barcodedatabase gezocht. Barcodes die je zelf koppelt, worden (alleen productgegevens, geen voorraad) gedeeld, zodat nieuwe gebruikers minder hoeven in te vullen.
+- Per licentie in of uit te schakelen op de centrale server: meldingen, barcodes opzoeken en barcodes bijdragen.
+
 ## 3.7.0
 
 **Verzoeken van vrienden afhandelen**

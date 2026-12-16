@@ -14,7 +14,7 @@ from .config import settings
 from .db import SessionLocal
 from .integrations.printers.manager import manager
 from .models import Location, Manufacturer, User
-from .routers import (licensing, catalog, crew, devices, friends, inventory, safety, shop, notifications, printers, scale_api, spoolman_compat, spools,
+from .routers import (devhub, feedback, licensing, catalog, crew, devices, friends, inventory, safety, shop, notifications, printers, scale_api, spoolman_compat, spools,
                       system, users)
 from .version import __version__
 
@@ -115,7 +115,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="SpoolBunker", version=__version__, lifespan=lifespan,
               docs_url="/api/docs", openapi_url="/api/openapi.json")
 
-for r in (licensing.router, users.router, catalog.router, spools.router, devices.router, printers.router,
+for r in (devhub.router, feedback.router, licensing.router, users.router, catalog.router, spools.router, devices.router, printers.router,
           notifications.router, system.router, scale_api.router, spoolman_compat.router, inventory.router,
           friends.router, safety.router, shop.router, crew.router):
     app.include_router(r)

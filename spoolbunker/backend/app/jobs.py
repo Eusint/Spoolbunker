@@ -1,12 +1,15 @@
 """Geplande taken (elke minuut gecontroleerd): back-up, prijscontrole, uitleen-herinneringen, opruimen."""
 import asyncio
 import logging
+import time
 from datetime import datetime
 
 from . import appsettings
 
 log = logging.getLogger("taken")
 _last: dict[str, str] = {}
+_started = time.time()
+_last_stats_try = [0.0]
 
 
 def _due_daily(name: str, hhmm: str) -> bool:
@@ -26,6 +29,17 @@ def _due_daily(name: str, hhmm: str) -> bool:
 
 def tick() -> None:
     from .db import SessionLocal
+    try:
+        from . import hub
+        if int(time.time()) % 600 < 60:   # elke 10 minuten: antwoorden/nieuwe meldingen ophalen, wachtrij versturen
+            hub.poll()
+        # één keer per dag anonieme aantallen (eerste keer kort na het opstarten)
+        if time.time() - float(hub.state().get("stats_at") or 0) > 86400 and time.time() - _started > 120 \
+                and time.time() - _last_stats_try[0] > 3600:
+            _last_stats_try[0] = time.time()
+            hub.push_stats()
+    except Exception:  # noqa: BLE001
+        log.exception("Centrale server bijwerken mislukt")
     try:
         from . import license as lic
         lic.online_check()   # doet zelf niets als het minder dan 30 dagen geleden is of geen server is ingesteld

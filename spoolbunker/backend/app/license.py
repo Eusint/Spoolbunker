@@ -74,7 +74,7 @@ def parse(code: str) -> dict:
 
 def _state() -> dict:
     s = appsettings.get("license_state") or {}
-    return s if isinstance(s, dict) else {}
+    return json.loads(json.dumps(s)) if isinstance(s, dict) else {}   # kopie: de cache niet zelf wijzigen
 
 
 def _save_state(**kw) -> None:

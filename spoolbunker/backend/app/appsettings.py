@@ -18,6 +18,7 @@ NOTIFY_TYPES = {
     "printer_offline": "Printer offline/online",
     "system": "Systeem en updates",
     "friend_request": "Spoedverzoek of bericht van een vriend",
+    "feedback": "Hulp & feedback (antwoorden van ontwikkelaars)",
     "price_alert": "Prijsalarm (aanbieding in de webshop)",
     "loan_due": "Uitgeleende rol moet terug",
     "order_received": "Bestelling ontvangen of compleet",
@@ -27,7 +28,7 @@ NOTIFY_TYPES = {
 
 DEFAULTS = {
     # licentie (alleen via /api/license te wijzigen, niet via de algemene instellingen)
-    "license_code": "", "license_state": {}, "license_server_url": "",
+    "license_code": "", "license_state": {}, "license_server_url": "", "license_hub_state": {},
     # algemeen
     "currency": "EUR",
     "vat_rate": 21.0,

@@ -221,12 +221,14 @@ const NAV = [
   { r: 'statistieken', t: 'Statistieken', i: 'chart' },
   { r: 'telronde', t: 'Telronde', i: 'clipboard', noSide: 1 },
   { r: 'kleur', t: 'Kleur zoeken', i: 'drop2', noSide: 1 },
+  { r: 'ontwikkelaar', t: 'Meldingen bekijken', i: 'bell', noSide: 1 },
+  { r: 'feedback', t: 'Mijn meldingen', i: 'bell', noSide: 1 },
   { r: 'weegschalen', t: 'Weegschalen', i: 'scale' },
   { r: 'meldingen', t: 'Meldingen', i: 'bell' },
   { r: 'instellingen', t: 'Instellingen', i: 'gear' },
   { r: 'meer', t: 'Meer', i: 'more', mob: 1, mobOnly: true },
 ];
-const MORE = ['inkoop', 'filamenten', 'locaties', 'vrienden', 'uitlenen', 'statistieken', 'telronde', 'kleur', 'weegschalen', 'meldingen', 'instellingen', 'meer'];
+const MORE = ['ontwikkelaar', 'feedback', 'inkoop', 'filamenten', 'locaties', 'vrienden', 'uitlenen', 'statistieken', 'telronde', 'kleur', 'weegschalen', 'meldingen', 'instellingen', 'meer'];
 
 // Voorraad-submenu in de zijbalk: hoofdcategorieën, en van de open categorie de subcategorieën
 function stockNav(route, params) {
@@ -244,13 +246,28 @@ function stockNav(route, params) {
   }).join('')}</div>`;
 }
 
+const ICON_FB = '<span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v4"/><path d="M12 14h.01"/></svg></span>';
+const ICON_HUB = '<span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M8 13l-2 2 2 2M16 13l2 2-2 2M13 12.5l-2 5"/></svg></span>';
+const ICON_EXT = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;opacity:.6"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>';
+/** Ontwikkelaarshub in een nieuw tabblad, automatisch ingelogd (via deze server, het hub-adres blijft verborgen). */
+async function openDevhub() {
+  const w = window.open('about:blank', '_blank');
+  try {
+    const r = await api('/devhub/ticket', { method: 'POST' });
+    const url = new URL(r.url, location.href).href;
+    if (w && !w.closed) w.location.href = url; else location.href = url;
+  } catch (e) { if (w) w.close(); toast(e.message, true); }
+}
+const ICON_DEV = '<span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H5.2L4 17.2z"/><path d="M8 8h8M8 11h5"/></svg></span>';
+const fbNav = (route) => `<a href="#" class="fbbtn" data-feedback>${ICON_FB}Hulp &amp; feedback</a>${state.fb?.developer ? `<a href="#/ontwikkelaar" class="${route === 'ontwikkelaar' ? 'active' : ''}">${ICON_DEV}Meldingen bekijken${state.fb.dev_open ? `<span class="badge" style="margin-left:auto;background:var(--accent);color:#fff">${state.fb.dev_open}</span>` : ''}</a><a href="#" data-devhub>${ICON_HUB}Ontwikkelaarshub${ICON_EXT}</a>` : ''}`;
+
 function drawNav(route, params) {
   const noPrinters = state.meta && !state.meta.printer_count;
   const items = NAV.filter((n) => (!n.role || can(n.role)) && !(n.r === 'printers' && noPrinters))
     .map((n) => (n.r === 'inkoop' && noPrinters ? { ...n, mob: 1 } : n));
   $('#sidebar').innerHTML = `<div class="brand"><img class="logo-img" src="icons/icon.svg" alt=""><span>Spool<span class="mates">Bunker</span></span></div>` +
     items.filter((n) => !n.mobOnly && !n.noSide).map((n) => `<a href="#/${n.r}${n.r === 'voorraad' && state.cats?.length ? `?cat=${(state.cats.find((c) => c.kind === 'filament' && !c.hidden) || state.cats.find((c) => !c.hidden) || {}).id || ''}` : ''}" class="${route === n.r && (n.r !== 'voorraad' || (!params?.get('cat') && !SPOOL_PARAMS.some((k) => params?.has(k)))) ? 'active' : ''}">${icon(n.i)}${n.t}${n.r === 'meldingen' && state.unread ? ` <span class="badge err" style="margin-left:auto">${state.unread}</span>` : ''}</a>${n.r === 'voorraad' ? stockNav(route, params) : ''}`).join('') +
-    `<div class="spacer"></div><a href="#" data-logout>${icon('logout')}Uitloggen</a><div class="ver">v${esc(state.meta?.version || '')}</div>`;
+    `<div class="spacer"></div>${fbNav(route)}<a href="#" data-logout>${icon('logout')}Uitloggen</a><div class="ver">v${esc(state.meta?.version || '')}</div>`;
   let mobs = items.filter((n) => n.mob);
   if (noPrinters) { const ink = mobs.find((n) => n.r === 'inkoop'); mobs = mobs.filter((n) => n !== ink); if (ink) mobs.splice(mobs.findIndex((n) => n.add) + 1, 0, ink); }
   $('#bottomnav').innerHTML = mobs.map((n) => {
@@ -258,6 +275,8 @@ function drawNav(route, params) {
     return `<a href="#/${n.r}" class="${n.add ? 'add ' : ''}${active ? 'active' : ''}">${icon(n.i)}<span>${n.t}</span></a>`;
   }).join('');
   $$('[data-logout]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); logout(); }));
+  $$('[data-feedback]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); openFeedback(); }));
+  $$('[data-devhub]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); openDevhub(); }));
 }
 
 function drawTopbar() {
@@ -301,7 +320,9 @@ async function render() {
       // taal van de gebruiker (op al zijn apparaten gelijk)
       const ul = state.me?.prefs?.lang;
       if (ul && LANGS[ul] && ul !== LANG) { setLang(ul); location.reload(); return; }
+      if (!ul) api('/auth/me/view', { method: 'PUT', body: { key: 'lang', value: LANG } }).catch(() => {});
       pollUnread();
+      if (state.meta?.license?.valid !== false) loadFeedbackState();
       clearInterval(render._poll);
       render._poll = setInterval(pollUnread, 30000);
     } catch (e) {
@@ -3004,6 +3025,256 @@ VIEWS.kleur = async (view) => {
   draw();
 };
 
+// ================================================================== hulp & feedback
+const FB_TYPES = [['bug', '🐞 Bug'], ['idee', '💡 Idee'], ['spelfout', '✏️ Spelfout'], ['vraag', '❓ Vraag'], ['overig', 'Overig']];
+const FB_SEV = [['laag', 'Laag'], ['normaal', 'Normaal'], ['hoog', 'Hoog'], ['kritiek', 'Kritiek']];
+const FB_STATUS = { open: ['warn', 'Open'], in_behandeling: ['info', 'In behandeling'], opgelost: ['ok', 'Opgelost'], afgewezen: ['', 'Afgewezen'], dubbel: ['', 'Dubbel'] };
+const sevPill = (s) => `<span class="pill sev-${esc(s)}">${esc((FB_SEV.find((x) => x[0] === s) || [s, s])[1])}</span>`;
+const stPill = (s) => `<span class="pill ${FB_STATUS[s]?.[0] || ''}">${esc(FB_STATUS[s]?.[1] || s)}</span>`;
+const typeTxt = (t) => (FB_TYPES.find((x) => x[0] === t) || [t, t])[1];
+
+async function loadFeedbackState() {
+  try { state.fb = await api('/feedback/me'); } catch { state.fb = { feedback: true, online: false }; }
+  const { route, params } = parseHash();
+  drawNav(route, params);
+}
+
+let h2cLib = null;
+function loadH2C() {
+  if (window.html2canvas) return Promise.resolve();
+  if (!h2cLib) h2cLib = new Promise((ok, fail) => { const s = document.createElement('script'); s.src = 'vendor/html2canvas.min.js'; s.onload = ok; s.onerror = () => fail(new Error('Schermafbeelding kon niet laden')); document.head.appendChild(s); });
+  return h2cLib;
+}
+// color-mix() geeft "color(srgb …)", dat kent html2canvas niet: omzetten naar rgba()
+const srgbToRgba = (v) => v.replace(/color\(srgb ([\d.e+-]+) ([\d.e+-]+) ([\d.e+-]+)(?: \/ ([\d.e+-]+))?\)/g, (_, r, g2, b, a) => `rgba(${Math.round(r * 255)}, ${Math.round(g2 * 255)}, ${Math.round(b * 255)}, ${a ?? 1})`);
+async function captureScreen() {
+  await loadH2C();
+  const bg = getComputedStyle(document.body).backgroundColor;
+  const canvas = await window.html2canvas(document.body, {
+    backgroundColor: srgbToRgba(bg), scale: Math.min(window.devicePixelRatio || 1, 1.5), logging: false, useCORS: true,
+    width: window.innerWidth, height: window.innerHeight, x: window.scrollX, y: window.scrollY,
+    windowWidth: document.documentElement.clientWidth, windowHeight: window.innerHeight,
+    ignoreElements: (el) => el.id === 'sheet-root' || el.classList?.contains('toast'),
+    onclone: (doc) => {
+      const PROPS = ['color', 'background-color', 'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color', 'outline-color', 'fill', 'stroke', 'background-image', 'box-shadow', 'text-decoration-color'];
+      doc.querySelectorAll('*').forEach((el) => {
+        const cs = doc.defaultView.getComputedStyle(el);
+        for (const p of PROPS) { const v = cs.getPropertyValue(p); if (v && v.includes('color(')) el.style.setProperty(p, srgbToRgba(v)); }
+      });
+    },
+  });
+  // verkleinen tot max. 1600 px breed, als JPEG (kleiner dan PNG)
+  const max = 1600, sc = Math.min(1, max / canvas.width);
+  const out = document.createElement('canvas');
+  out.width = Math.round(canvas.width * sc); out.height = Math.round(canvas.height * sc);
+  out.getContext('2d').drawImage(canvas, 0, 0, out.width, out.height);
+  return out.toDataURL('image/jpeg', 0.85);
+}
+
+async function openFeedback() {
+  let shot = null;
+  try { shot = await captureScreen(); } catch (e) { console.warn('screenshot', e); }
+  const info = state.fb || {};
+  const route = parseHash().route || 'overzicht';
+  const ctx = { screen: route, install: INGRESS ? 'Home Assistant' : (window.matchMedia('(display-mode: standalone)').matches ? 'PWA' : 'Browser'),
+    language: LANG, browser: navigator.userAgent.slice(0, 160), window: `${innerWidth}×${innerHeight}` };
+  let annotated = shot, marks = 0, type = 'bug', sev = 'normaal';
+  const sh = sheet('');
+  sh.el.querySelector('.sheet').classList.add('wide');
+  const drawForm = () => {
+    sh.body.innerHTML = `<div class="sheet-head"><div class="grow"><div style="font-size:20px;font-weight:800">Hulp &amp; feedback</div><div class="small muted">Je melding gaat rechtstreeks naar het ontwikkelteam van SpoolBunker</div></div><button class="icon-btn" data-close aria-label="Sluiten">✕</button></div>
+      <div class="seg" style="margin-bottom:14px"><button class="on" data-tab="new">Nieuwe melding</button><button data-tab="mine">Mijn meldingen</button></div>
+      ${info.feedback === false ? '<div class="card warn-t">Meldingen versturen staat uit voor deze licentie.</div>' : `
+      <form class="stack" id="fbf">
+        <div class="row" style="gap:10px;align-items:flex-start">
+          <label class="field grow"><span>Titel</span><input type="text" name="title" required minlength="3" maxlength="160" placeholder="Kort: wat is er aan de hand?"></label>
+          <label class="field" style="width:120px"><span>Volgnummer</span><input type="text" readonly value="${info.next_number ? `SB-${String(info.next_number).padStart(4, '0')}` : '—'}" style="font-weight:700;color:var(--accent);background:var(--surface-2)"><span class="hint">${info.online === false ? 'volgt bij verzenden' : 'automatisch toegekend'}</span></label>
+        </div>
+        <div class="field"><span>Soort melding</span><div class="seg wrap" id="fbtype">${FB_TYPES.map(([k, v]) => `<button type="button" data-v="${k}" class="${k === type ? 'on' : ''}">${v}</button>`).join('')}</div></div>
+        <div class="field"><span>Ernst</span><div class="seg" id="fbsev">${FB_SEV.map(([k, v]) => `<button type="button" data-v="${k}" class="${k === sev ? 'on' : ''}">${v}</button>`).join('')}</div></div>
+        <label class="field"><span>Omschrijving</span><textarea name="description" rows="5" maxlength="8000" placeholder="Wat gebeurde er, wat verwachtte je, en hoe kunnen we het nadoen? Of beschrijf je idee."></textarea></label>
+        <div class="field"><span>Schermafbeelding</span>
+          <div class="row" style="gap:10px;align-items:stretch">
+            <div class="fbthumb">${annotated ? `<img src="${annotated}" alt="Schermafbeelding">` : '<span class="small muted">Geen</span>'}</div>
+            <div class="stack" style="gap:8px;flex:1;min-width:0">
+              <button type="button" class="btn" id="fbshot">${icon('scan')} Nieuwe schermafbeelding</button>
+              ${annotated ? '<button type="button" class="btn" id="fbedit">✎ Aantekeningen maken</button><button type="button" class="btn ghost sm" id="fbdel">Schermafbeelding weglaten</button>' : ''}
+              <div class="small muted">${annotated ? `Van het scherm waar je was${marks ? ` · ${marks} aantekening(en)` : ''}` : 'Maak een schermafbeelding van het scherm achter dit venster.'}</div>
+            </div>
+          </div></div>
+        <div class="small muted" style="background:var(--surface-2);padding:10px 12px;border-radius:10px">Wordt meegestuurd: versie ${esc(state.meta?.version || '')} · ${esc(ctx.install)} · scherm ${esc(route)} · taal ${esc(LANG.toUpperCase())} · je licentienummer en gebruikersnaam. Geen wachtwoorden of voorraadgegevens.</div>
+        <button class="btn grad block" style="min-height:48px">Melding versturen</button>
+      </form>`}`;
+    $$('[data-tab]', sh.body).forEach((b) => (b.onclick = () => (b.dataset.tab === 'mine' ? drawMine() : drawForm())));
+    $$('#fbtype [data-v]', sh.body).forEach((b) => (b.onclick = () => { type = b.dataset.v; $$('#fbtype [data-v]', sh.body).forEach((x) => x.classList.toggle('on', x === b)); }));
+    $$('#fbsev [data-v]', sh.body).forEach((b) => (b.onclick = () => { sev = b.dataset.v; $$('#fbsev [data-v]', sh.body).forEach((x) => x.classList.toggle('on', x === b)); }));
+    const keep = () => { const f = $('#fbf', sh.body); return f ? { t: f.title.value, d: f.description.value } : null; };
+    const restore = (v) => { const f = $('#fbf', sh.body); if (f && v) { f.title.value = v.t; f.description.value = v.d; } };
+    $('#fbshot', sh.body)?.addEventListener('click', async () => {
+      const v = keep();
+      sh.el.style.visibility = 'hidden';
+      await new Promise((r) => setTimeout(r, 120));
+      try { shot = await captureScreen(); annotated = shot; marks = 0; } catch (e) { toast(`Schermafbeelding mislukt: ${e.message}`, true); }
+      sh.el.style.visibility = '';
+      drawForm(); restore(v);
+    });
+    $('#fbedit', sh.body)?.addEventListener('click', () => { const v = keep(); annotate(shot, (img, n) => { annotated = img; marks = n; drawForm(); restore(v); }); });
+    $('#fbdel', sh.body)?.addEventListener('click', () => { const v = keep(); annotated = null; shot = null; drawForm(); restore(v); });
+    $('#fbf', sh.body)?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      const btn = f.querySelector('button.grad'); btn.disabled = true; btn.textContent = 'Versturen…';
+      try {
+        const r = await api('/feedback', { body: { title: f.title.value.trim(), type, severity: sev, description: f.description.value.trim(), context: ctx, screenshot: annotated } });
+        sh.close();
+        if (r.queued) toast('De centrale server is nu niet bereikbaar. Je melding is bewaard en wordt automatisch verstuurd.');
+        else toast(`Bedankt! Je melding is verstuurd als ${r.code}.`);
+      } catch (err) { toast(err.message, true); btn.disabled = false; btn.textContent = 'Melding versturen'; }
+    });
+  };
+  const drawMine = async () => {
+    sh.body.innerHTML = `<div class="sheet-head"><div class="grow"><div style="font-size:20px;font-weight:800">Hulp &amp; feedback</div></div><button class="icon-btn" data-close aria-label="Sluiten">✕</button></div>
+      <div class="seg" style="margin-bottom:14px"><button data-tab="new">Nieuwe melding</button><button class="on" data-tab="mine">Mijn meldingen</button></div><div id="fbmine"><div class="empty">Laden…</div></div>`;
+    $$('[data-tab]', sh.body).forEach((b) => (b.onclick = () => (b.dataset.tab === 'mine' ? drawMine() : drawForm())));
+    try {
+      const list = await api('/feedback/mine');
+      $('#fbmine', sh.body).innerHTML = list.length ? `<div class="card list pad0">${list.map((t) => `<a class="item click" href="#/feedback?ticket=${t.number}" data-close><div class="grow" style="min-width:0"><b>${esc(t.code)} · ${esc(t.title)}</b><div class="small muted">${esc(typeTxt(t.type))} · ${fmtDate(t.created_at)}${t.message_count ? ` · ${t.message_count} bericht(en)` : ''}</div></div>${stPill(t.status)}</a>`).join('')}</div>` : '<div class="card empty">Je hebt nog geen meldingen gedaan</div>';
+    } catch (e) { $('#fbmine', sh.body).innerHTML = `<div class="card empty">${esc(e.message)}</div>`; }
+  };
+  drawForm();
+}
+
+// ------------------------------------------------------------------ aantekeningen op de schermafbeelding
+function annotate(src, done) {
+  const sh = sheet('');
+  sh.el.querySelector('.sheet').classList.add('wide');
+  const COLORS = ['#e0352b', '#f5b301', '#18800C', '#ffffff', '#111111'];
+  let tool = 'pen', color = COLORS[0];
+  const shapes = [];
+  sh.body.innerHTML = `<div class="sheet-head"><div class="grow"><div style="font-size:20px;font-weight:800">Aantekeningen maken</div><div class="small muted">Teken, omcirkel, wijs aan, zet er tekst bij of maak iets onleesbaar</div></div><button class="icon-btn" data-close aria-label="Sluiten">✕</button></div>
+    <div class="row wrap" style="gap:8px;margin-bottom:10px">
+      <div class="seg wrap" id="antools" style="flex:0 1 auto">${[['pen', '✎ Pen'], ['circle', '◯ Cirkel'], ['arrow', '➜ Pijl'], ['rect', '▭ Kader'], ['text', 'T Tekst'], ['blur', '▒ Vervagen']].map(([k, v]) => `<button type="button" data-t="${k}" class="${k === tool ? 'on' : ''}">${v}</button>`).join('')}</div>
+      <div class="row" style="gap:6px" id="ancolors">${COLORS.map((c) => `<button type="button" class="swb ${c === color ? 'on' : ''}" data-c="${c}" style="background:${c}" aria-label="Kleur"></button>`).join('')}</div>
+      <button type="button" class="btn sm" id="anundo" style="margin-left:auto">↶ Ongedaan maken</button><button type="button" class="btn sm" id="anclear">Wissen</button>
+    </div>
+    <div class="anwrap"><canvas id="ancv"></canvas></div>
+    <div class="row" style="margin-top:12px"><button class="btn grow" data-close>Annuleren</button><button class="btn grad grow" id="anok">Gebruiken in melding</button></div>`;
+  const cv = $('#ancv', sh.body), cx = cv.getContext('2d');
+  const img = new Image();
+  img.onload = () => { cv.width = img.naturalWidth; cv.height = img.naturalHeight; redraw(); };
+  img.src = src;
+  const lw = () => Math.max(3, cv.width / 260);
+  const pos = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * (cv.width / r.width), (e.clientY - r.top) * (cv.height / r.height)]; };
+  const drawShape = (s) => {
+    cx.save(); cx.strokeStyle = s.c; cx.fillStyle = s.c; cx.lineWidth = s.w; cx.lineCap = 'round'; cx.lineJoin = 'round';
+    const [x1, y1] = s.a, [x2, y2] = s.b || s.a;
+    if (s.t === 'pen') { cx.beginPath(); s.pts.forEach(([x, y], i) => (i ? cx.lineTo(x, y) : cx.moveTo(x, y))); cx.stroke(); }
+    else if (s.t === 'rect') cx.strokeRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+    else if (s.t === 'circle') { cx.beginPath(); cx.ellipse((x1 + x2) / 2, (y1 + y2) / 2, Math.abs(x2 - x1) / 2 || 1, Math.abs(y2 - y1) / 2 || 1, 0, 0, Math.PI * 2); cx.stroke(); }
+    else if (s.t === 'arrow') {
+      cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x2, y2); cx.stroke();
+      const ang = Math.atan2(y2 - y1, x2 - x1), hl = s.w * 4.5;
+      cx.beginPath(); cx.moveTo(x2, y2); cx.lineTo(x2 - hl * Math.cos(ang - 0.45), y2 - hl * Math.sin(ang - 0.45)); cx.lineTo(x2 - hl * Math.cos(ang + 0.45), y2 - hl * Math.sin(ang + 0.45)); cx.closePath(); cx.fill();
+    } else if (s.t === 'blur') {
+      const x = Math.min(x1, x2), y = Math.min(y1, y2), w = Math.abs(x2 - x1), h = Math.abs(y2 - y1);
+      if (w > 2 && h > 2) { const px = Math.max(6, Math.round(cv.width / 120)); const tmp = document.createElement('canvas'); tmp.width = Math.max(1, Math.round(w / px)); tmp.height = Math.max(1, Math.round(h / px)); tmp.getContext('2d').drawImage(cv, x, y, w, h, 0, 0, tmp.width, tmp.height); cx.imageSmoothingEnabled = false; cx.drawImage(tmp, 0, 0, tmp.width, tmp.height, x, y, w, h); }
+    } else if (s.t === 'text') {
+      const fs = Math.max(18, cv.width / 45); cx.font = `700 ${fs}px Inter, system-ui, sans-serif`;
+      const m = cx.measureText(s.text), pad = fs * 0.35;
+      cx.fillStyle = s.c; cx.fillRect(x1, y1 - fs - pad, m.width + pad * 2, fs + pad * 2);
+      cx.fillStyle = ['#ffffff', '#f5b301'].includes(s.c) ? '#111' : '#fff'; cx.fillText(s.text, x1 + pad, y1 - pad * 0.2);
+    }
+    cx.restore();
+  };
+  const redraw = (extra) => { cx.drawImage(img, 0, 0); shapes.forEach(drawShape); if (extra) drawShape(extra); };
+  let cur = null;
+  cv.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); cv.setPointerCapture(e.pointerId);
+    const p = pos(e);
+    if (tool === 'text') {
+      const text = prompt('Tekst'); if (text) { shapes.push({ t: 'text', a: p, c: color, w: lw(), text: text.slice(0, 80) }); redraw(); }
+      return;
+    }
+    cur = { t: tool, a: p, b: p, c: color, w: lw(), pts: [p] };
+  });
+  cv.addEventListener('pointermove', (e) => { if (!cur) return; const p = pos(e); cur.b = p; if (cur.t === 'pen') cur.pts.push(p); redraw(cur); });
+  const end = () => { if (!cur) return; const moved = Math.hypot(cur.b[0] - cur.a[0], cur.b[1] - cur.a[1]) > 4 || cur.pts.length > 2; if (moved) shapes.push(cur); cur = null; redraw(); };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  $$('#antools [data-t]', sh.body).forEach((b) => (b.onclick = () => { tool = b.dataset.t; $$('#antools [data-t]', sh.body).forEach((x) => x.classList.toggle('on', x === b)); }));
+  $$('#ancolors [data-c]', sh.body).forEach((b) => (b.onclick = () => { color = b.dataset.c; $$('#ancolors [data-c]', sh.body).forEach((x) => x.classList.toggle('on', x === b)); }));
+  $('#anundo', sh.body).onclick = () => { shapes.pop(); redraw(); };
+  $('#anclear', sh.body).onclick = () => { shapes.length = 0; redraw(); };
+  $('#anok', sh.body).onclick = () => { redraw(); done(cv.toDataURL('image/jpeg', 0.88), shapes.length); sh.close(); };
+}
+
+// ------------------------------------------------------------------ mijn meldingen (melder)
+VIEWS.feedback = async (view, params) => {
+  $('#title').textContent = 'Mijn meldingen';
+  const list = await api('/feedback/mine');
+  const sel = Number(params.get('ticket')) || list[0]?.number;
+  const t = list.find((x) => x.number === sel);
+  view.innerHTML = `<div class="row" style="margin-bottom:12px"><button class="btn grad" id="fbnew">Nieuwe melding</button></div>
+    <div class="fbgrid">
+      <div class="card list pad0">${list.map((x) => `<a class="item click ${x.number === sel ? 'on' : ''}" href="#/feedback?ticket=${x.number}"><div class="grow" style="min-width:0"><b>${esc(x.code)} · ${esc(x.title)}</b><div class="small muted">${esc(typeTxt(x.type))} · ${fmtDate(x.created_at)}</div></div>${stPill(x.status)}</a>`).join('') || '<div class="empty">Nog geen meldingen</div>'}</div>
+      ${t ? ticketDetail(t, false) : '<div></div>'}
+    </div>`;
+  $('#fbnew', view).onclick = () => openFeedback();
+  if (t) bindTicketDetail(view, t, false, () => render());
+};
+
+function ticketDetail(t, dev, devs = []) {
+  return `<div class="card stack" id="tdet">
+    <div class="row wrap" style="gap:8px"><div class="grow" style="font-size:19px;font-weight:800">${esc(t.code)} · ${esc(t.title)}</div>${sevPill(t.severity)}${stPill(t.status)}</div>
+    <div class="small muted">${esc(typeTxt(t.type))} · gemeld door <b>${esc(t.reporter || '')}</b>${dev && t.license_id ? ` (licentie ${esc(t.license_id)})` : ''} · v${esc(t.context?.version || '?')} · ${esc(t.context?.install || '')} · scherm ${esc(t.context?.screen || '?')} · ${fmtDate(t.created_at)}${t.fixed_in ? ` · <b>opgelost in ${esc(t.fixed_in)}</b>` : ''}</div>
+    ${dev ? `<div class="row wrap" style="gap:8px">
+      <label class="field" style="min-width:160px"><span>Status</span><select data-p="status">${Object.entries(FB_STATUS).map(([k, v]) => `<option value="${k}" ${t.status === k ? 'selected' : ''}>${v[1]}</option>`).join('')}</select></label>
+      <label class="field" style="min-width:170px"><span>Toegewezen aan</span><select data-p="assigned_to"><option value="">— niemand —</option>${devs.map((d) => `<option value="${esc(d.id)}" ${t.assigned_to === d.id ? 'selected' : ''}>${esc(d.name)} (${esc(d.id)})</option>`).join('')}</select></label>
+      <label class="field" style="min-width:130px"><span>Ernst</span><select data-p="severity">${FB_SEV.map(([k, v]) => `<option value="${k}" ${t.severity === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      <label class="field" style="min-width:130px"><span>Soort</span><select data-p="type">${FB_TYPES.map(([k, v]) => `<option value="${k}" ${t.type === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      <label class="field" style="width:130px"><span>Opgelost in versie</span><input type="text" data-p="fixed_in" value="${esc(t.fixed_in || '')}" placeholder="bv. 3.8.1"></label>
+    </div>` : ''}
+    ${t.description ? `<div style="background:var(--surface-2);padding:12px;border-radius:12px;white-space:pre-wrap">${esc(t.description)}</div>` : ''}
+    ${t.has_screenshot ? `<a href="api/feedback/tickets/${t.number}/screenshot" target="_blank" class="fbshot"><img src="api/feedback/tickets/${t.number}/screenshot" alt="Schermafbeelding" loading="lazy"></a>` : ''}
+    <div class="section-title">Gesprek</div>
+    <div class="chat">${(t.messages || []).map((m) => m.kind === 'note'
+      ? `<div class="msg note"><b>${esc(m.author)}</b> · ${fmtDate(m.created_at)}<br>${esc(m.text)}</div>`
+      : `<div class="msg ${m.is_dev === dev ? 'me' : 'them'}"><b>${esc(m.author)}</b>${m.is_dev && !dev ? ' · ontwikkelaar' : ''} · ${fmtDate(m.created_at)}<br>${esc(m.text)}</div>`).join('') || '<div class="small muted">Nog geen berichten</div>'}</div>
+    <form class="row" id="tmsg" style="gap:8px"><input type="text" name="text" class="grow" required maxlength="4000" placeholder="${dev ? `Bericht aan ${esc(t.reporter || 'de melder')}…` : 'Bericht aan de ontwikkelaars…'}"><button class="btn grad">Versturen</button></form>
+    ${dev ? `<div class="row wrap" style="gap:8px">${t.status === 'open' ? '<button class="btn" data-quick="in_behandeling">✓ Accorderen (in behandeling)</button>' : ''}${t.status !== 'opgelost' ? '<button class="btn" data-quick="opgelost">Opgelost melden</button>' : ''}${!['afgewezen', 'opgelost'].includes(t.status) ? '<button class="btn danger" data-quick="afgewezen">Afwijzen</button>' : ''}</div>` : ''}
+  </div>`;
+}
+function bindTicketDetail(view, t, dev, reload) {
+  const base = dev ? `/feedback/dev/tickets/${t.number}` : null;
+  $('#tmsg', view).onsubmit = async (e) => { e.preventDefault(); await run(() => api(`/feedback/tickets/${t.number}/messages`, { body: { text: e.target.text.value } }), 'Verstuurd'); reload(); };
+  if (!dev) return;
+  $$('[data-p]', view).forEach((el) => (el.onchange = async () => { await run(() => api(base, { method: 'PATCH', body: { [el.dataset.p]: el.value } }), 'Bijgewerkt'); reload(); }));
+  $$('[data-quick]', view).forEach((b) => (b.onclick = async () => {
+    const body = { status: b.dataset.quick };
+    if (b.dataset.quick === 'opgelost') { const v = prompt('Opgelost in versie (optioneel)', state.meta?.version || ''); if (v === null) return; if (v) body.fixed_in = v; }
+    await run(() => api(base, { method: 'PATCH', body }), 'Bijgewerkt'); reload();
+  }));
+}
+
+// ------------------------------------------------------------------ ontwikkelaarsscherm
+VIEWS.ontwikkelaar = async (view, params) => {
+  $('#title').textContent = 'Meldingen bekijken';
+  const filter = params.get('f') || 'actief', q = params.get('q') || '';
+  const [d, devs] = await Promise.all([api(`/feedback/dev/tickets?${new URLSearchParams({ status: filter === 'mine' ? 'actief' : filter === 'alle' ? '' : filter, mine: filter === 'mine', q })}`), api('/feedback/dev/developers').catch(() => [])]);
+  const sel = Number(params.get('ticket')) || d.tickets[0]?.number;
+  const t = sel ? await api(`/feedback/dev/tickets/${sel}`).catch(() => null) : null;
+  const c = d.counts || {};
+  const link = (f) => `#/ontwikkelaar?f=${f}${q ? `&q=${encodeURIComponent(q)}` : ''}`;
+  view.innerHTML = `<div class="row wrap" style="gap:8px;margin-bottom:12px">
+      <div class="chips"><a class="chip ${filter === 'actief' ? 'on' : ''}" href="${link('actief')}">Open (${(c.open || 0) + (c.in_behandeling || 0)})</a><a class="chip ${filter === 'mine' ? 'on' : ''}" href="${link('mine')}">Mij toegewezen (${d.mine || 0})</a><a class="chip ${filter === 'in_behandeling' ? 'on' : ''}" href="${link('in_behandeling')}">In behandeling</a><a class="chip ${filter === 'opgelost' ? 'on' : ''}" href="${link('opgelost')}">Opgelost</a><a class="chip ${filter === 'alle' ? 'on' : ''}" href="${link('alle')}">Alle</a></div>
+      <span class="grow"></span><form id="dq"><input type="search" name="q" value="${esc(q)}" placeholder="Zoek op titel, nummer of melder" style="width:260px"></form></div>
+    <div class="fbgrid">
+      <div class="card list pad0">${d.tickets.map((x) => `<a class="item click ${x.number === sel ? 'on' : ''}" href="#/ontwikkelaar?f=${filter}&ticket=${x.number}${q ? `&q=${encodeURIComponent(q)}` : ''}" style="${['opgelost', 'afgewezen', 'dubbel'].includes(x.status) ? 'opacity:.6' : ''}">${['opgelost', 'afgewezen', 'dubbel'].includes(x.status) ? stPill(x.status) : sevPill(x.severity)}<div class="grow" style="min-width:0"><b>${esc(x.code)} · ${esc(x.title)}</b><div class="small muted">${esc(typeTxt(x.type))} · ${esc(x.reporter || '')}${x.assigned_name ? ` · → ${esc(x.assigned_name)}` : ''} · ${ago(x.created_at)}</div></div>${x.message_count ? `<span class="badge" style="background:var(--accent);color:#fff">${x.message_count}</span>` : ''}</a>`).join('') || '<div class="empty">Geen meldingen</div>'}</div>
+      ${t ? ticketDetail(t, true, devs) : '<div class="card empty">Kies een melding</div>'}
+    </div>`;
+  $('#dq', view).onsubmit = (e) => { e.preventDefault(); location.hash = `#/ontwikkelaar?f=${filter}&q=${encodeURIComponent(e.target.q.value)}`; };
+  if (t) bindTicketDetail(view, t, true, () => VIEWS.ontwikkelaar(view, params));
+};
+
 // ================================================================== weegschalen
 VIEWS.weegschalen = async (view) => {
   const ed = can('editor');
@@ -3151,10 +3422,15 @@ VIEWS.weegschalen = async (view) => {
 VIEWS.meer = async (view) => {
   view.innerHTML = `<div class="card list">
     ${NAV.filter((n) => ['inkoop', 'filamenten', 'locaties', 'vrienden', 'uitlenen', 'statistieken', 'telronde', 'kleur', 'weegschalen', 'meldingen', 'instellingen'].includes(n.r)).map((n) => `<a class="item click" href="#/${n.r}">${icon(n.i)}<span class="grow">${n.t}</span>${n.r === 'meldingen' && state.unread ? `<span class="badge err">${state.unread}</span>` : ''}<span class="muted">›</span></a>`).join('')}
+    <a class="item click fbitem" href="#" data-feedback>${ICON_FB}<span class="grow">Hulp &amp; feedback</span><span class="muted">›</span></a>
+    ${state.fb?.developer ? `<a class="item click" href="#/ontwikkelaar">${ICON_DEV}<span class="grow">Meldingen bekijken</span>${state.fb.dev_open ? `<span class="badge" style="background:var(--accent);color:#fff">${state.fb.dev_open}</span>` : ''}<span class="muted">›</span></a>
+    <a class="item click" href="#" data-devhub>${ICON_HUB}<span class="grow">Ontwikkelaarshub</span>${ICON_EXT}</a>` : ''}
     <a class="item click" href="#" data-logout>${icon('logout')}<span class="grow">Uitloggen</span></a>
   </div>
   <p class="small muted" style="margin:12px 4px">Ingelogd als ${esc(state.me.display_name || state.me.username)} · v${esc(state.meta.version)}</p>`;
   $('[data-logout]', view).onclick = (e) => { e.preventDefault(); logout(); };
+  $('[data-feedback]', view).onclick = (e) => { e.preventDefault(); openFeedback(); };
+  $('[data-devhub]', view)?.addEventListener('click', (e) => { e.preventDefault(); openDevhub(); });
 };
 
 // ================================================================== 2FA + pushmeldingen
