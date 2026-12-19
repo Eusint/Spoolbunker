@@ -1,0 +1,230 @@
+<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SpoolBunker Monitor beheren</title>
+<style>
+:root{--g:#18800c;--g2:#126409;--bg:#f3f4f2;--card:#fff;--tx:#1c211b;--mu:#5d655b;--ln:#d9dcd7;--in:#fff;--err:#b3261e;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--g:#2ea31f;--g2:#38b928;--bg:#121512;--card:#1b1f1b;--tx:#eef1ed;--mu:#a3aba1;--ln:#333933;--in:#121512;--err:#ff8a80}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:560px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:18px}header svg{flex:none}h1{font-size:20px;margin:0;line-height:1.2}header small{color:var(--mu)}
+h2{font-size:18px;margin:0 0 4px}.card{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:18px;margin-bottom:14px}
+p{margin:0 0 14px;color:var(--mu)}label{display:block;margin:0 0 14px;font-weight:600;font-size:14px}
+input,select{display:block;width:100%;margin-top:5px;padding:11px 12px;font:16px system-ui,sans-serif;color:var(--tx);background:var(--in);border:1px solid var(--ln);border-radius:9px}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--g);outline-offset:1px}
+button{font:600 16px system-ui,sans-serif;padding:12px 18px;border-radius:9px;border:1px solid var(--g);background:var(--g);color:#fff;cursor:pointer}
+button:hover{background:var(--g2)}button:disabled{opacity:.55;cursor:default}button.s{background:none;color:var(--tx);border-color:var(--ln)}button.d{background:none;color:var(--err);border-color:var(--err)}
+.row{display:flex;gap:10px;flex-wrap:wrap}.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}@media(max-width:430px){.two{grid-template-columns:1fr}}
+nav{display:flex;gap:4px;border-bottom:1px solid var(--ln);margin-bottom:16px;overflow-x:auto}nav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--mu);padding:10px 12px}nav button:hover{background:none;color:var(--tx)}nav button.on{color:var(--tx);border-color:var(--g)}
+.net{display:flex;justify-content:space-between;width:100%;background:none;color:var(--tx);border:0;border-bottom:1px solid var(--ln);border-radius:0;font-weight:500;text-align:left}.net:hover{background:var(--bg)}.net small{color:var(--mu)}.list{max-height:250px;overflow:auto;border:1px solid var(--ln);border-radius:9px;margin-bottom:14px}
+.msg{min-height:0;margin:12px 0 0;font-weight:600}.msg.e{color:var(--err)}.msg.k{color:var(--g)}
+.ck{display:flex;gap:9px;align-items:flex-start;font-weight:400;color:var(--mu)}.ck input{width:19px;height:19px;margin:2px 0 0;flex:none;accent-color:var(--g)}
+.st{display:flex;gap:10px;align-items:center}.dot{width:11px;height:11px;border-radius:50%;background:#999;flex:none}.dot.k{background:var(--g)}.dot.e{background:var(--err)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0 0 16px}dt{color:var(--mu)}dd{margin:0;text-align:right;overflow-wrap:anywhere}.code{text-transform:uppercase;letter-spacing:.12em}
+
+.wrap{max-width:560px;margin:0 auto}main.wide{max-width:1020px}main.wide .wrap{max-width:none}
+.ed{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:16px;align-items:start}@media(max-width:800px){.ed{grid-template-columns:minmax(0,1fr)}}
+.stage{position:sticky;top:10px;z-index:2}@media(max-width:800px){.stage{position:static}}
+.disp{position:relative;width:100%;max-width:324px;margin:0 auto;aspect-ratio:1;border-radius:50%;overflow:hidden;background:#000;box-shadow:0 0 0 7px #232723}
+.disp canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 12px}.chips button,.sm{padding:7px 12px;font-size:14px}.chips button{background:none;color:var(--tx);border-color:var(--ln);font-weight:500}.chips button:hover{border-color:var(--g)}.chips button.on{background:var(--g);border-color:var(--g);color:#fff}
+.bar{position:sticky;bottom:0;z-index:3;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:12px 14px;margin-top:14px}.bar .msg{margin:0}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:0 12px}input[type=color]{padding:3px;height:44px}.cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:0 12px}
+details.card>summary{cursor:pointer;font-weight:600;display:flex;gap:10px;align-items:center;list-style:none}details.card>summary::-webkit-details-marker{display:none}details.card>summary span:nth-child(2){flex:1}details.card[open]>summary{margin-bottom:14px}details small{color:var(--mu);font-weight:400}
+h3{font-size:15px;margin:18px 0 8px}.hint{font-size:14px;margin:0 0 12px}.li{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--ln)}.li span{flex:1;min-width:0;overflow-wrap:anywhere}.li small{color:var(--mu);display:block}
+nav{flex-wrap:wrap}[hidden]{display:none!important}
+</style></head><body><main>
+<header><svg width="42" height="42" viewBox="0 0 42 42" fill="none"><circle cx="21" cy="21" r="20" fill="#111"/><path d="M11.8 30.2a13 13 0 1 1 18.4 0" stroke="#3a3f39" stroke-width="4" stroke-linecap="round"/><path d="M11.8 30.2A13 13 0 0 1 25 8.6" stroke="#2BB318" stroke-width="4" stroke-linecap="round"/></svg>
+<div><h1 id="ttl">SpoolBunker Monitor</h1><small id="sub"></small></div></header><div id="app"><p>Laden…</p></div></main>
+<script>
+'use strict';
+const $=(s,e=document)=>e.querySelector(s),$$=(s,e=document)=>[...e.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let S={},timer;
+// In SpoolBunker: dezelfde editor als op de monitor, maar via SpoolBunker. De monitor haalt de wijzigingen zelf op.
+const MID=+new URLSearchParams(location.search).get('id'),INGRESS=/\/api\/[a-z_]*ingress\//.test(location.pathname);
+let TOKEN=null;try{TOKEN=INGRESS?null:localStorage.getItem('fv_token')}catch{}
+const AUTH=TOKEN?{Authorization:'Bearer '+TOKEN}:{};
+const url=p=>'api/monitors/'+MID+'/remote/'+p.replace(/^\/api\//,'');
+async function api(p,d){const o={headers:{...AUTH}};if(d){o.method='POST';o.headers['Content-Type']='application/json';o.body=JSON.stringify(d)}
+ const r=await fetch(url(p),o),t=await r.text();let j;try{j=JSON.parse(t)}catch{j=t}
+ if(!r.ok){const det=j&&j.detail;const e=new Error((typeof det==='string'?det:null)||j.error||'Er ging iets mis');e.code=r.status;throw e}return j}
+const tell=(t,d)=>{try{parent.postMessage({sbm:t,...d},location.origin)}catch{}};
+const form=f=>{const o={};for(const e of f.elements)if(e.name)o[e.name]=e.type==='checkbox'?(e.checked?'1':'0'):e.value;return o};
+function bind(sel,fn){const f=$(sel);if(!f)return;f.onsubmit=async ev=>{ev.preventDefault();const b=$('button[type=submit],button:not([type])',f),m=$('.msg[role]',f);
+ m.className='msg';m.textContent='Even geduld…';if(b)b.disabled=true;
+ try{const r=await fn(form(f),f);m.className='msg k';m.textContent=r||''}catch(e){if(e.code===401&&S.in){await load();return}m.className='msg e';m.textContent=e.message||'Geen verbinding met de monitor'}
+ if(b)b.disabled=false}}
+const M='<div class="msg" role="status"></div>';
+async function load(){S=await api('/api/state');draw()}
+function draw(){clearInterval(timer);document.querySelector('main').className='';$('#ttl').textContent=S.name;$('#sub').textContent='Firmware '+S.fw;
+ if(!S.remote||S.remote_off||S.license_changed)return blocked();main()}
+function blocked(){$('#app').innerHTML=`<div class="card"><h2>Beheer op afstand niet mogelijk</h2><p>${S.license_changed?'De licentie van SpoolBunker is veranderd sinds het koppelen. Koppel de monitor opnieuw met een nieuwe koppelcode.':S.remote_off?'Op de monitor zelf staat <b>Beheer vanuit SpoolBunker</b> uit. Zet het aan op de webpagina van de monitor, onder Bronnen → SpoolBunker.':'Deze monitor is gekoppeld met oudere firmware en heeft nog geen eigen geheime sleutel. Werk de monitor bij naar firmware 2.1 of nieuwer en koppel hem daarna opnieuw met een nieuwe koppelcode.'}</p></div>`}
+
+const LINK=['verbinden…','verbonden','geen verbinding','toegang geweigerd','licentie verlopen','SpoolBunker 3.14 of nieuwer nodig'],PS=['geen gegevens','offline','gereed','voorbereiden','printen','gepauzeerd','klaar','mislukt'];
+// ---------- opmaak: lezen en schrijven
+const EK=['phase','status','progress','tray','end','nozzle','bed','layer','layers','weight','chamber','file','nozzle_target','bed_target'];
+let L=null,saved='',pg=0,sel=-1,tab='printers',ents=[];
+const cl=s=>String(s??'').replace(/[|\r\n]/g,' ').trim(),c2=s=>String(s??'').replace(/[|\r\n]/g,' ');
+function parse(t){const l={C:[],O:[10,1,0,0],S:[],R:[],P:[]};for(const r of t.split('\n')){const a=r.replace(/\r$/,'').split('|');
+ if(a[0]==='C')l.C=a.slice(1,9).map(x=>'#'+x);else if(a[0]==='O')l.O=a.slice(1,5).map(Number);
+ else if(a[0]==='S')l.S.push({e:a[1],d:+a[2]||0,u:a[3]||''});
+ else if(a[0]==='R')l.R.push({src:+a[1],id:+a[2]||0,secs:+a[3]||15,on:a[4]!=='0',name:a[5]||'',ent:EK.map((_,i)=>a[6+i]||'')});
+ else if(a[0]==='P')l.P.push({k:a[1],w:a[2],secs:+a[3]||10,pr:+a[4]||0,f:a[5]||'',m:a[6]||'',n:+a[7]||5,name:a[8]||'',I:[]});
+ else if(a[0]==='I'&&l.P.length)l.P[l.P.length-1].I.push({t:a[1],f:a[2],x:+a[3],y:+a[4],s:+a[5],w:+a[6]||0,c:a[7]||'1',i:a[8]||'',mx:a[9]||'',a:a[10]||'',b:a[11]||''})}return l}
+function text(l){const o=['V|2','C|'+l.C.map(c=>c.slice(1).toUpperCase()).join('|'),'O|'+l.O.join('|')];
+ l.S.forEach(s=>o.push(['S',cl(s.e),s.d,cl(s.u)].join('|')));l.R.forEach(r=>o.push(['R',r.src,r.id,r.secs,r.on?1:0,cl(r.name),...r.ent.map(cl)].join('|')));
+ l.P.forEach(p=>{o.push(['P',p.k,p.w,p.secs,p.pr,p.f,cl(p.m),p.n,cl(p.name)].join('|'));p.I.forEach(i=>o.push(['I',i.t,i.f,Math.round(i.x),Math.round(i.y),i.s,i.w,i.c,i.i,i.mx,c2(i.a),c2(i.b)].join('|')))});return o.join('\n')+'\n'}
+const dirty=()=>L&&text(L)!==saved;
+async function save(){await api('/api/layout',{t:text(L)});saved=text(L);S=await api('/api/state')}
+addEventListener('beforeunload',e=>{if(dirty()){e.preventDefault();e.returnValue=''}});
+function bar(){return`<div class="bar"><button id="sv">Opslaan</button><button class="s" id="un">Ongedaan maken</button><div class="msg" id="bm" role="status"></div></div>`}
+function bindBar(re){const b=$('#sv');if(!b)return;b.onclick=async()=>{const m=$('#bm');b.disabled=true;m.className='msg';m.textContent='Even geduld…';try{await save();m.className='msg k';m.textContent=S.online?'Opgeslagen, de monitor neemt het zo over':'Opgeslagen, de monitor neemt het over zodra hij online is';status()}catch(e){m.className='msg e';m.textContent=e.message}b.disabled=false;mark()};
+ $('#un').onclick=()=>{L=parse(saved);pg=Math.min(pg,L.P.length-1);sel=-1;re()};mark()}
+function mark(){const b=$('#sv'),m=$('#bm');if(!b)return;$('#un').disabled=!dirty();if(dirty()){m.className='msg';m.textContent='Nog niet opgeslagen'}}
+
+function status(){const e=$('#live');if(!e)return;
+ e.innerHTML=`${parent!==window?'':`<span class="st" style="margin-right:18px"><span class="dot ${S.online?'k':'e'}"></span>Monitor ${S.online?'online':'offline'}</span>`}<span class="st"><span class="dot ${S.pending?'':'k'}"></span>${S.pending?(S.online?'Wijzigingen worden overgenomen…':'Wijzigingen wachten tot de monitor online komt')+' <button class="s sm" id="cx" style="margin-left:8px">Intrekken</button>':'Alles is overgenomen'}</span>`;
+ const cx=$('#cx');if(cx)cx.onclick=async()=>{if(!confirm('Nog niet overgenomen wijzigingen weggooien?'))return;await api('/api/cancel',{x:1});S=await api('/api/state');L=null;main()};
+ tell('state',{pending:S.pending,online:S.online});
+ $$('[data-ps]').forEach(x=>{const p=S.printers[+x.dataset.ps];x.textContent=p?PS[p.state]+(p.pct!=null&&(p.state===4||p.state===5)?' '+p.pct+'%':''):'nog niet opgeslagen'})}
+async function main(){if(!L){saved=await api('/api/layout');L=parse(saved);saved=text(L);}
+ document.querySelector('main').className=tab==='scherm'||tab==='kleuren'?'wide':'';
+ $('#app').innerHTML=`<div class="card st" id="live" role="status" style="flex-wrap:wrap"></div><nav>${[['printers','Printers'],['scherm','Scherm'],['kleuren','Kleuren'],['sensoren','Sensoren'],['systeem','Systeem']].map(([k,t])=>`<button data-t="${k}" class="${tab===k?'on':''}">${t}</button>`).join('')}</nav><div id="pane"></div>`;
+ $$('nav button').forEach(b=>b.onclick=()=>{stopLive();tab=b.dataset.t;main()});status();({printers,scherm,kleuren,sensoren,systeem})[tab]();
+ clearInterval(timer);timer=setInterval(async()=>{try{S=await api('/api/state');status()}catch{}},5000)}
+
+// ---------- printers
+const F=[['status','Printstatus'],['phase','Huidige fase'],['progress','Voortgang'],['end','Eindtijd'],['tray','Actief filament'],['nozzle','Nozzletemperatuur'],['nozzle_target','Doel nozzle'],['bed','Bedtemperatuur'],['bed_target','Doel bed'],['chamber','Kamertemperatuur'],['layer','Huidige laag'],['layers','Totaal aantal lagen'],['weight','Gewicht van print'],['file','Naam van print']];
+const SUF={status:['print_status','printstatus','druckstatus','status_druku'],phase:['current_stage','huidige_fase','aktueller_arbeitsschritt','aktualny_stan'],progress:['print_progress','printvoortgang','druckfortschritt','postep_drukowania'],end:['end_time','eindtijd','endzeit','czas_zakonczenia'],tray:['active_tray','actieve_tray','aktiver_slot','aktywny_slot'],nozzle:['nozzle_temperature','nozzle_temperatuur','temperatur_der_duse','temperatura_dyszy'],bed:['bed_temperature','bedtemperatuur','druckbetttemperatur','temperatura_stolu'],layer:['current_layer','huidige_laag','aktuelle_schicht','aktualna_warstwa'],layers:['total_layer_count','hoeveelheid_lagen','gesamtzahl_der_schichten','laczna_liczba_warstw'],weight:['print_weight','gewicht_van_print','gewicht_des_drucks','waga_filamentu'],chamber:['chamber_temperature','kamertemperatuur','temperatur_im_druckraum','temperatura_wewnatrz_obudowy'],file:['task_name','taaknaam','name_der_aufgabe','nazwa_zadania'],nozzle_target:['nozzle_target_temperature','doeltemperatuur_nozzle','zieltemperatur_der_duse','docelowa_temperatura_dyszy'],bed_target:['bed_target_temperature','doeltemperatuur_bed','zieltemperatur_vom_druckbett','docelowa_temperatura_stolu']};
+const lines=t=>String(t).split('\n').map(l=>l.trim().split('|')).filter(a=>a[0].includes('.')).map(a=>({id:a[0],name:a[1]||'',st:a[2]||''}));
+async function haFind(){ents=lines(await api('/api/ha/list',{url:'',token:''}));const r=[];for(const e of ents)for(const s of SUF.status)if(e.id.endsWith('_'+s)){const p=e.id.slice(0,-s.length);
+  r.push({name:e.name.replace(/\s*(print ?status|druckstatus|status druku)\s*$/i,'').slice(0,24)||p.slice(7,-1),ent:EK.map(k=>{const h=ents.find(x=>SUF[k].some(q=>x.id===p+q));return h?h.id:''})});break}return r}
+function printers(){const el=$('#pane');el.innerHTML=`<div id="pl">${L.R.map((r,i)=>`<details class="card" data-i="${i}"><summary><input type="checkbox" data-on style="width:19px;height:19px;margin:0;accent-color:var(--g)" ${r.on?'checked':''} aria-label="Tonen"><span>${esc(r.name||'Printer')}<br><small>${r.src===2?'SpoolBunker':'Home Assistant'}, <span data-ps="${i}"></span>, ${r.secs} s in beeld</small></span><small>Wijzig</small></summary>
+ <div class="two"><label>Naam op het scherm<input data-k="name" maxlength="24" value="${esc(r.name)}"></label><label>Seconden in beeld<input data-k="secs" type="number" min="3" max="3600" value="${r.secs}"></label></div>
+ ${r.src===1?`<h3>Entiteiten in Home Assistant</h3><div class="two">${F.map(([k,t])=>`<label>${t}<input data-e="${EK.indexOf(k)}" list="dl" value="${esc(r.ent[EK.indexOf(k)])}" autocapitalize="off" spellcheck="false" placeholder="sensor…"></label>`).join('')}</div>`:''}
+ <div class="row"><button class="s sm" data-up ${i?'':'disabled'}>Omhoog</button><button class="s sm" data-dn ${i<L.R.length-1?'':'disabled'}>Omlaag</button><button class="d sm" data-del>Verwijderen</button></div></details>`).join('')||'<div class="card"><p style="margin:0">Nog geen printer toegevoegd.</p></div>'}</div><datalist id="dl">${ents.map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')}</datalist>
+<div class="card"><h2>Printer toevoegen</h2><div class="row" style="margin-top:12px">${S.haOk?'<button class="s" id="ah">Zoek in Home Assistant</button>':''}${S.sbOk?'<button class="s" id="as">Zoek in SpoolBunker</button>':''}${S.haOk?'':'<p class="hint" style="margin:8px 0 0">Printers uit Home Assistant zoeken kan als Home Assistant in SpoolBunker is ingesteld. De entiteiten kun je ook zelf invullen.</p>'}</div><div id="fr2"></div></div>
+<div class="card"><h2>Afwisselen</h2><p>Elke printer blijft zo lang in beeld als je hierboven instelt. Daarna komt de volgende.</p><label class="ck"><input type="checkbox" id="o2" ${L.O[2]?'checked':''}>Als er een printer bezig is, alleen bezige printers tonen</label><label class="ck"><input type="checkbox" id="o3" ${L.O[3]?'checked':''}>Printers die uit staan overslaan zolang er een andere aan is</label><label class="ck"><input type="checkbox" id="o1" ${L.O[1]?'checked':''}>Apart scherm tijdens het voorbereiden (opwarmen, nivelleren)</label><label>Minuten lang "Print klaar" tonen (0 is uit)<input type="number" id="o0" min="0" max="720" value="${L.O[0]}"></label></div>${bar()}`;
+ $$('#pl details').forEach(d=>{const i=+d.dataset.i,r=L.R[i];$('[data-on]',d).onclick=e=>{e.stopPropagation();r.on=e.target.checked;mark()};
+  $$('[data-k]',d).forEach(x=>x.oninput=()=>{r[x.dataset.k]=x.dataset.k==='secs'?Math.max(3,+x.value||15):x.value;mark()});$$('[data-e]',d).forEach(x=>x.oninput=()=>{r.ent[+x.dataset.e]=x.value.trim();mark()});
+  const mv=j=>{[L.R[i],L.R[j]]=[L.R[j],L.R[i]];L.P.forEach(p=>{if(p.pr===i+1)p.pr=j+1;else if(p.pr===j+1)p.pr=i+1});printers()};$('[data-up]',d).onclick=()=>mv(i-1);$('[data-dn]',d).onclick=()=>mv(i+1);
+  $('[data-del]',d).onclick=()=>{L.R.splice(i,1);L.P.forEach(p=>{if(p.pr===i+1)p.pr=0;else if(p.pr>i+1)p.pr--});printers()}});
+ $('#o2').onchange=e=>{L.O[2]=+e.target.checked;mark()};$('#o3').onchange=e=>{L.O[3]=+e.target.checked;mark()};$('#o1').onchange=e=>{L.O[1]=+e.target.checked;mark()};$('#o0').oninput=e=>{L.O[0]=Math.min(720,Math.max(0,Math.round(+e.target.value||0)));mark()};
+ const show=(list,has,add)=>{$('#fr2').innerHTML=list.length?list.map((p,i)=>`<div class="li"><span>${esc(p.name)}</span>${has(p)?'<small>al toegevoegd</small>':`<button class="sm" data-a="${i}">Toevoegen</button>`}</div>`).join(''):'<p class="msg">Geen printers gevonden.</p>';$$('[data-a]').forEach(b=>b.onclick=()=>{if(L.R.length>=8)return alert('Je kunt maximaal 8 printers toevoegen.');L.R.push(add(list[+b.dataset.a]));printers()})};
+ const look=(id,f)=>{const b=$(id);if(b)b.onclick=async()=>{b.disabled=true;$('#fr2').innerHTML='<p class="msg">Zoeken…</p>';try{await f()}catch(e){$('#fr2').innerHTML=`<p class="msg e">${esc(e.message)}</p>`}b.disabled=false}};
+ look('#ah',async()=>{const l=await haFind();show(l,p=>L.R.some(r=>r.src===1&&r.ent[1]===p.ent[1]),p=>({src:1,id:0,secs:15,on:true,name:p.name,ent:p.ent}));$('#dl').innerHTML=ents.map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')});
+ look('#as',async()=>{const l=(await api('/api/sb/printers')).printers;show(l,p=>L.R.some(r=>r.src===2&&r.id===p.id),p=>({src:2,id:p.id,secs:15,on:true,name:p.name.slice(0,24),ent:EK.map(()=>'')}))});
+ status();bindBar(printers)}
+
+// ---------- tekenen: zelfde rekenwerk en letters als het schermpje
+const ICONS={"n":[[2,-14,26,-14],[2,-14,2,-4],[26,-14,26,-4],[2,-4,14,10],[26,-4,14,10]],"b":[[0,8,32,8],[0,10,32,10],[4,-14,4,-2],[16,-14,16,-2],[28,-14,28,-2]],"l":[[2,-8,14,-14],[14,-14,26,-8],[26,-8,14,-2],[14,-2,2,-8],[2,0,14,6],[14,6,26,0],[2,8,14,14],[14,14,26,8]],"t":[[14,-6,14,2],[14,2,20,5],[27,0,25,6],[25,6,20,11],[20,11,14,13],[14,13,8,11],[8,11,3,6],[3,6,1,0],[1,0,3,-6],[3,-6,7,-11],[7,-11,14,-13],[14,-13,20,-11],[20,-11,25,-7],[25,-7,27,0]],"d":[[14,-14,5,2],[14,-14,23,2],[5,2,6,8],[23,2,22,8],[6,8,14,13],[22,8,14,13]],"s":[[6,-14,6,14],[24,-14,24,14],[10,-8,20,-8],[10,0,20,0],[10,8,20,8]],"w":[[2,14,26,14],[26,14,22,-4],[22,-4,6,-4],[6,-4,2,14],[14,-4,14,-12],[10,-12,18,-12]],"h":[[10,-12,10,3],[18,-12,18,3],[10,-12,14,-15],[18,-12,14,-15],[10,3,7,9],[18,3,21,9],[7,9,14,14],[21,9,14,14],[14,-6,14,8]]};const FT={};let V={},px;
+async function fonts(){if(FT[16])return;for(const s of[16,20,28,48]){const g=async q=>{const r=await fetch(url('/api/font?s='+s+q),{headers:AUTH});return r.arrayBuffer()};const a=new DataView(await g('&g=1')),d=new Uint8Array(await g('')),m=new Map();for(let i=0;i+10<=a.byteLength;i+=10)m.set(a.getUint16(i,true),{o:a.getUint16(i+2,true)*4,w:a.getUint8(i+4),h:a.getUint8(i+5),x:a.getInt8(i+6),y:a.getInt8(i+7),a:a.getUint8(i+8)});FT[s]={m,d,s}}}
+const rgb=c=>[parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)],cs=(v,a,b)=>v<a?a:v>b?b:v;
+function bl(x,y,c,a){if(x<0||x>239||y<0||y>239||a<=0)return;const p=(y*240+x)*4;if(a>1)a=1;for(let k=0;k<3;k++)px[p+k]+=(c[k]-px[p+k])*a}
+const tw=(f,s)=>{let w=0;for(const c of s){const g=f.m.get(c.codePointAt(0));if(g)w+=g.a}return w};
+function fit(f,s,m){if(tw(f,s)<=m)return s;let o='',w=tw(f,'...');for(const c of s){const g=f.m.get(c.codePointAt(0));if(g&&w+g.a>m)break;if(g)w+=g.a;o+=c}return o.trim()+'...'}
+function txt(f,x,y,s,c){x=Math.trunc(x);for(const ch of s){const g=f.m.get(ch.codePointAt(0));if(!g)continue;const st=(g.w+1)>>1;for(let r=0;r<g.h;r++)for(let q=0;q<g.w;q++){const v=f.d[g.o+r*st+(q>>1)];bl(x+g.x+q,y+g.y+r,c,((q&1)?v&15:v>>4)/15)}x+=g.a}}
+function ring(p,cx,cy,rm,w,c,t){const h=Math.abs(w)/2,cls=w<0,from=cls?-90:135,tot=cls?360:270,sw=tot*cs(p,0,100)/100,R=Math.PI/180;cx-=.5;cy-=.5;const cap=[from,from+tot,from+sw].map(a=>[rm*Math.cos(a*R),rm*Math.sin(a*R)]),O=rm+h+1,N=Math.max(0,rm-h-1);
+ for(let y=Math.max(0,Math.floor(cy-O));y<=Math.min(239,cy+O+1);y++)for(let x=Math.max(0,Math.floor(cx-O));x<=Math.min(239,cx+O+1);x++){const dx=x-cx,dy=y-cy,d=Math.hypot(dx,dy);if(d<N||d>O)continue;const e=h+.5-Math.abs(d-rm);let a=Math.atan2(dy,dx)/R-from;if(a<0)a+=360;
+  for(let k=0;k<2;k++){if(k&&p<=0)break;const v=a<=(k?sw:tot)?e:h+.5-Math.min(Math.hypot(dx-cap[k?2:1][0],dy-cap[k?2:1][1]),Math.hypot(dx-cap[0][0],dy-cap[0][1]));bl(x,y,k?c:t,v)}}}
+function line(a,b,c,d,w,col){const vx=c-a,vy=d-b,l=vx*vx+vy*vy,h=w/2;for(let y=Math.trunc(Math.min(b,d)-h-1);y<=Math.max(b,d)+h+2;y++)for(let x=Math.trunc(Math.min(a,c)-h-1);x<=Math.max(a,c)+h+2;x++){const t=l>0?cs(((x-a)*vx+(y-b)*vy)/l,0,1):0;bl(x,y,col,h+.5-Math.hypot(x-a-t*vx,y-b-t*vy))}}
+function disc(x,y,r,c,e){for(let j=Math.trunc(y-r-2);j<y+r+3;j++)for(let i=Math.trunc(x-r-2);i<x+r+3;i++){const d=Math.hypot(i-x,j-y);bl(i,j,e,r+.5-d);bl(i,j,c,r-.7-d)}}
+function color(t,p){const C=L.C;if(t==='A')return rgb(C[{3:5,5:6,7:7,1:2,0:2}[V.A]??4]);if(t==='F'||t==='f'){const f=p.k==='v'?V.SF:V.F,q=rgb(/^#[0-9a-f]{6}$/i.test(f)?f:C[1]),b=rgb(C[0]),g=rgb(C[2]);return t==='F'&&Math.max(...q.map((v,i)=>Math.abs(v-b[i])))<50?q.map((v,i)=>(v+g[i])>>1):q}return rgb(/^[0-7]$/.test(t)?C[+t]:/^#[0-9a-f]{6}$/i.test(t)?t:C[1])}
+const val=f=>V[f]||['',null];
+function item(m,p,ghost){const c=color(m.c,p),[v,n]=m.f?val(m.f):['',null],mx=+m.mx||100;
+ if(m.t==='r'){ring(m.f?100*(n??0)/mx:100,m.x,m.y,m.s,(m.i==='d'?-1:1)*Math.max(m.w,2),c,rgb(L.C[3]));const r=m.s+m.w/2;return{x:m.x-r,y:m.y-r,w:2*r,h:2*r,ring:1}}
+ if(m.t==='b'){const q=m.f?cs((n??0)/mx,0,1):1,x=m.x-m.w/2;line(x,m.y,x+m.w,m.y,m.s,rgb(L.C[3]));if(q>0)line(x,m.y,x+m.w*q,m.y,m.s,c);return{x:x-m.s/2,y:m.y-m.s/2-3,w:m.w+m.s,h:m.s+6}}
+ let col=c,t=m.a+v+m.b,none=m.f&&!v;if(none){if(!ghost)return{x:m.x-25,y:m.y,w:50,h:20,none:1};t=m.a+'–'+m.b;col=c.map((q,i)=>(q+rgb(L.C[0])[i])/2)}
+ let f=FT[16];if(m.s>=48&&[...t].every(q=>FT[48].m.has(q.codePointAt(0))))f=FT[48];else if(m.s>=28)f=FT[28];else if(m.s>=20)f=FT[20];
+ const k=f.s<=20?1:f.s/22,iw=m.i?Math.trunc(21*k):0;t=fit(f,t,(m.w>0?m.w:180)-iw);const W=tw(f,t)+iw,x=m.x-Math.trunc(W/2),cy=m.y+f.s*.62;
+ if(m.i==='f')disc(x+7*k,cy,6.5*k,color('f',p),rgb(L.C[2]));else if(ICONS[m.i]){const ic=m.c==='1'?rgb(L.C[4]):col;for(const l of ICONS[m.i])line(x+l[0]*k/2,cy+l[1]*k/2,x+l[2]*k/2,cy+l[3]*k/2,2*k,ic)}
+ txt(f,x+iw,m.y,t,col);return{x,y:m.y,w:Math.max(W,12),h:f.s*1.2}}
+let boxes=[],guide=0;
+function paint(cv,p,edit){const im=new ImageData(240,240);px=new Float32Array(240*240*4);const b=rgb(L.C[0]);for(let i=0;i<px.length;i+=4){px[i]=b[0];px[i+1]=b[1];px[i+2]=b[2];px[i+3]=255}
+ boxes=p?p.I.map(m=>item(m,p,edit)):[];im.data.set(px);const o=paint.o||(paint.o=Object.assign(document.createElement('canvas'),{width:240,height:240}));o.getContext('2d').putImageData(im,0,0);
+ const g=cv.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(o,0,0,720,720);if(!edit)return;
+ if(guide){g.strokeStyle='rgba(255,90,200,.9)';g.lineWidth=2;g.setLineDash([]);g.beginPath();if(guide&1){g.moveTo(360,0);g.lineTo(360,720)}if(guide&2){g.moveTo(0,360);g.lineTo(720,360)}g.stroke()}
+ const s=boxes[sel];if(s){g.lineWidth=3;g.setLineDash([9,6]);g.strokeStyle='#fff';const r=()=>{g.beginPath();if(s.ring)g.arc(s.x*3+s.w*1.5,s.y*3+s.h*1.5,s.w*1.5+4,0,7);else g.rect(s.x*3-9,s.y*3-6,s.w*3+18,s.h*3+12);g.stroke()};r();g.lineDashOffset=7;g.strokeStyle='#e0218a';r();g.lineDashOffset=0}}
+
+// ---------- meekijken op het schermpje
+let liveOn=false,ls=0,lt=0,busy=false,again=false;
+async function push(){if(tab!=='scherm'&&tab!=='kleuren'||!liveOn)return;if(busy){again=true;return}busy=true;try{await api('/api/preview',{t:text(L),page:pg,pr:exa})}catch{}busy=false;if(again){again=false;push()}}
+const live=()=>{clearTimeout(lt);lt=setTimeout(push,150)};
+function keep(){clearInterval(ls);ls=setInterval(async()=>{push();if(redraw){await values().catch(()=>{});redraw()}},4000);push()}
+function stopLive(){redraw=null;clearInterval(ls);clearTimeout(lt);if(S.in&&(tab==='scherm'||tab==='kleuren'))api('/api/preview',{stop:1}).catch(()=>{})}
+let exa=-1;const sq=p=>'only='+(p.f||'all')+'&material='+[...new TextEncoder().encode(p.m)].map(b=>/[a-z0-9]/i.test(String.fromCharCode(b))?String.fromCharCode(b):'%'+b.toString(16).padStart(2,'0')).join('');
+async function values(){const p=L.P[pg];if(p)V=await api('/api/values?pr='+exa+'&when='+p.w+(p.k==='v'?'&q='+encodeURIComponent(sq(p)):''))}
+
+// ---------- schermeditor
+const FP=[['','Vaste tekst'],['prog','Voortgang'],['state','Status'],['rem','Resterende tijd'],['end','Eindtijd'],['auto','Wisselend: eindtijd, laag, gewicht'],['fil','Filament'],['left','Gewicht op rol (SpoolBunker)'],['wt','Gewicht van print'],['noz','Nozzletemperatuur'],['nozt','Doel nozzle'],['bed','Bedtemperatuur'],['bedt','Doel bed'],['cham','Kamertemperatuur'],['layer','Laag van totaal'],['lay','Huidige laag'],['lays','Totaal aantal lagen'],['name','Naam van printer'],['file','Naam van print']],
+FS=[['','Vaste tekst'],['sn','Naam of kleur'],['sm','Materiaal'],['sb','Merk'],['sg','Gram over'],['sp','Procent over'],['sl','Locatie'],['sid','Rolnummer'],['st','Totaal aantal rollen'],['sk','Totaal gewicht'],['sa','Aantal bijna leeg']],FG=[['clk','Klok'],['date','Datum'],['ip','IP-adres']];
+const fields=p=>[...(p.k==='v'?FS:FP),...FG,...L.S.map((s,i)=>['s'+(i+1),'Sensor: '+s.e.replace(/^\w+\./,'').replace(/_/g,' ')])];
+const IC=[['','Geen'],['f','Kleur van filament'],['n','Nozzle'],['b','Bed'],['h','Thermometer'],['d','Druppel'],['t','Klok'],['l','Lagen'],['s','Spoel'],['w','Gewicht']];
+const CN=['Achtergrond','Tekst','Gedempte tekst','Lege ring of balk','Printen en gereed','Voorbereiden','Pauze','Fout'];
+const opt=(l,v)=>l.map(([k,t])=>`<option value="${esc(k)}" ${String(k)===String(v)?'selected':''}>${esc(t)}</option>`).join('');
+const NEW={p:['Nieuwe pagina','p',[['r','prog',120,120,104,12,'A'],['t','prog',120,78,48,170,'1'],['t','name',120,140,16,170,'2']]],i:['Nieuwe pagina','i',[['t','clk',120,84,48,170,'1'],['t','date',120,146,16,170,'2']]],
+v:['Voorraad','i',[['r','sp',120,120,104,12,'F'],['t','sm',120,52,16,150,'2'],['t','sn',120,80,28,176,'1'],['t','sg',120,120,28,170,'1'],['t','sl',120,158,16,160,'2'],['t','st',120,184,16,120,'4','s','','',' rollen']]]};
+function pageName(p){return p.name||(p.k==='v'?'Voorraad':'Pagina')}
+let redraw=null;async function scherm(){const el=$('#pane');el.innerHTML='<p>Laden…</p>';await fonts();if(tab!=='scherm')return;pg=cs(pg,0,Math.max(0,L.P.length-1));const p=L.P[pg];
+ el.innerHTML=`<div class="chips" id="pgs">${L.P.map((q,i)=>`<button data-p="${i}" class="${i===pg?'on':''}">${esc(pageName(q))}</button>`).join('')}<select id="np" style="width:auto;margin:0;padding:6px 10px;font-size:14px" aria-label="Pagina toevoegen"><option value="">Pagina toevoegen…</option><option value="p">Printer, tijdens een print</option><option value="i">Printer, in rust</option><option value="v">Spoelvoorraad uit SpoolBunker</option><option value="c">Kopie van deze pagina</option></select></div>
+ ${p?`<div class="ed"><div class="stage card"><div class="disp"><canvas id="cv" width="720" height="720" tabindex="0" aria-label="Voorbeeld van het schermpje. Sleep onderdelen of gebruik de pijltjestoetsen."></canvas></div>
+ <p class="hint" style="margin:16px 0 10px">Tik op een onderdeel en sleep het naar zijn plek.</p><label>Gegevens in het voorbeeld<select id="ex">${opt([[-1,'Voorbeeldwaarden'],...(p.k==='v'?(S.sbOk?[[0,'Echte voorraad']]:[]):L.R.map((r,i)=>[i,'Nu: '+(r.name||'Printer')]))],exa)}</select></label><p class="hint" style="margin:0">Direct meekijken op het schermpje kan alleen via de webpagina van de monitor zelf.</p></div>
+ <div><div class="card"><h2>Onderdelen</h2><div class="chips" id="its" style="margin-top:10px"></div><div class="row"><button class="s sm" data-n="t">+ Tekst of waarde</button><button class="s sm" data-n="r">+ Ring</button><button class="s sm" data-n="b">+ Balk</button></div><div id="pr"></div></div>
+ <div class="card"><h2>Pagina</h2><div id="pp" style="margin-top:12px"></div></div></div></div>`:'<div class="card"><p style="margin:0">Voeg hierboven een pagina toe.</p></div>'}${bar()}`;
+ $$('#pgs button').forEach(b=>b.onclick=()=>{pg=+b.dataset.p;sel=-1;scherm()});
+ $('#np').onchange=e=>{const k=e.target.value;e.target.value='';if(!k)return;if(L.P.length>=16)return alert('Je kunt maximaal 16 pagina\'s maken.');if((k==='v'||k==='c'&&p&&p.k==='v')&&L.P.filter(q=>q.k==='v').length>=4)return alert('Je kunt maximaal 4 voorraadpagina\'s maken.');
+  if(k==='c'&&p){const q=JSON.parse(JSON.stringify(p));q.name=(pageName(p)+' kopie').slice(0,24);L.P.splice(pg+1,0,q);pg++}else if(k!=='c'){const[n,w,I]=NEW[k];L.P.push({k:k==='v'?'v':'p',w,secs:k==='v'?5:10,pr:0,f:'all',m:'',n:5,name:n,I:I.map(a=>({t:a[0],f:a[1],x:a[2],y:a[3],s:a[4],w:a[5],c:a[6],i:a[7]||'',mx:a[8]||'',a:a[9]||'',b:a[10]||''}))});pg=L.P.length-1}sel=-1;scherm()};
+ bindBar(scherm);if(!p)return;
+ const cv=$('#cv'),rep=()=>{paint(cv,p,true);mark();live()};await values().catch(()=>{});
+ $('#ex').onchange=async e=>{exa=+e.target.value;await values().catch(()=>{});rep()};
+ $$('[data-n]').forEach(b=>b.onclick=()=>{if(p.I.length>=24)return alert('Er passen maximaal 24 onderdelen op een pagina.');const t=b.dataset.n;p.I.push(t==='r'?{t,f:p.k==='v'?'sp':'prog',x:120,y:120,s:88,w:6,c:'A',i:'',mx:'',a:'',b:''}:t==='b'?{t,f:p.k==='v'?'sp':'prog',x:120,y:120,s:8,w:110,c:'4',i:'',mx:'',a:'',b:''}:{t,f:p.k==='v'?'sn':'name',x:120,y:110,s:20,w:160,c:'1',i:'',mx:'',a:'',b:''});sel=p.I.length-1;list();props();rep()});
+ const label=m=>m.t==='r'?'Ring'+(m.f?': '+fn(m.f):''):m.t==='b'?'Balk: '+fn(m.f):m.f?fn(m.f):'“'+(m.a||'tekst')+'”',fn=f=>(fields(p).find(a=>a[0]===f)||['',f])[1];
+ const list=()=>{$('#its').innerHTML=p.I.map((m,i)=>`<button data-i="${i}" class="${i===sel?'on':''}">${esc(label(m))}</button>`).join('')||'<span class="hint">Deze pagina is nog leeg.</span>';$$('#its button').forEach(b=>b.onclick=()=>{sel=+b.dataset.i;list();props();paint(cv,p,true)})};
+ const props=()=>{const m=p.I[sel],e=$('#pr');if(!m){e.innerHTML='<p class="hint" style="margin:14px 0 0">Kies een onderdeel om het aan te passen.</p>';return}const hex=/^#/.test(m.c),num=(k,t,a,b)=>`<label>${t}<input type="number" data-k="${k}" min="${a}" max="${b}" value="${Math.round(m[k])}"></label>`;
+  e.innerHTML=`<h3>${esc(label(m))}</h3><label>${m.t==='t'?'Wat tonen':'Volgt de waarde van'}<select data-k="f">${opt(m.t==='t'?fields(p):[['','Altijd vol'],...fields(p).slice(1)],m.f)}</select></label>
+  ${m.t==='t'?`<div class="two"><label>${m.f?'Tekst ervoor':'Tekst'}<input data-k="a" maxlength="30" value="${esc(m.a)}"></label>${m.f?`<label>Tekst erna<input data-k="b" maxlength="30" value="${esc(m.b)}"></label>`:''}</div><div class="two"><label>Grootte<select data-k="s">${opt([[16,'Klein'],[20,'Normaal'],[28,'Groot'],[48,'Extra groot (alleen cijfers)']],m.s>=48?48:m.s>=28?28:m.s>=20?20:16)}</select></label><label>Icoon<select data-k="i">${opt(IC,m.i)}</select></label></div>`:''}
+  <div class="two"><label>Kleur<select data-k="c">${opt([['A','Volgt de status'],['F','Kleur van het filament'],...CN.map((n,i)=>[i,n]),['#','Eigen kleur']],hex?'#':m.c)}</select></label>${hex?`<label>Eigen kleur<input type="color" data-k="hex" value="${m.c}"></label>`:m.t==='r'?`<label>Vorm<select data-k="i">${opt([['','Open onderaan'],['d','Dicht']],m.i)}</select></label>`:''}</div>
+  <div class="three">${num('x','Links/rechts',0,240)}${num('y','Boven/onder',0,240)}${m.t==='r'?num('s','Straal',10,115):m.t==='b'?num('s','Dikte',2,40):''}${num('w',m.t==='r'?'Dikte':m.t==='b'?'Lengte':'Max. breedte',m.t==='t'?20:2,240)}${m.t!=='t'&&m.f?`<label>Vol bij<input type="number" data-k="mx" min="1" value="${m.mx||100}"></label>`:''}</div>
+  <div class="row"><button class="s sm" id="dc">Kopie</button><button class="s sm" id="bk">Naar achteren</button><button class="d sm" id="rm">Verwijderen</button></div>`;
+  $$('[data-k]',e).forEach(x=>x.oninput=()=>{const k=x.dataset.k,v=x.value;if(k==='hex')m.c=v;else if(k==='c'){m.c=v==='#'?'#ffffff':v}else if('xysw'.includes(k)&&k.length===1){if(v==='')return;m[k]=cs(+v,0,240)}else m[k]=v;if(['f','c'].includes(k))props();if(k==='f'||k==='a')list();rep()});
+  $('#rm').onclick=()=>{p.I.splice(sel,1);sel=-1;list();props();rep()};$('#dc').onclick=()=>{if(p.I.length>=24)return;p.I.push({...m,y:cs(m.y+18,0,225)});sel=p.I.length-1;list();props();rep()};$('#bk').onclick=()=>{p.I.splice(sel,1);p.I.unshift(m);sel=0;list();rep()}};
+ const pp=()=>{const e=$('#pp');e.innerHTML=`<div class="two"><label>Naam<input data-k="name" maxlength="24" value="${esc(p.name)}"></label><label>Wanneer tonen<select data-k="w">${opt([['p',p.k==='v'?'Als er een printer bezig is':'Tijdens een print'],['i',p.k==='v'?'Als geen printer bezig is':'In rust'],['a','Altijd']],p.w)}</select></label></div>
+  ${p.k==='v'?`<div class="two"><label>Welke rollen<select data-k="f">${opt([['all','Alle rollen'],['open','Alleen geopende'],['low','Alleen bijna leeg']],p.f||'all')}</select></label><label>Alleen dit materiaal<input data-k="m" maxlength="20" placeholder="bv. PLA, leeg is alles" value="${esc(p.m)}"></label><label>Seconden per rol<input type="number" min="2" max="600" data-k="secs" value="${p.secs}"></label><label>Rollen per beurt<input type="number" min="1" max="40" data-k="n" value="${p.n}"></label></div>${S.sbOk?S.stock===403?'<p class="msg e">SpoolBunker geeft geen toestemming. Zet daar bij Monitoren "Mag ook de spoelvoorraad tonen" aan.</p>':'':''}`
+  :`<label>Voor welke printer<select data-k="pr">${opt([[0,'Alle printers'],...L.R.map((r,i)=>[i+1,r.name||'Printer'])],p.pr)}</select></label><p class="hint">Hoe lang een printer in beeld blijft, stel je in bij Printers.</p>`}
+  <div class="row"><button class="s sm" id="p1" ${pg?'':'disabled'}>Eerder tonen</button><button class="s sm" id="p2" ${pg<L.P.length-1?'':'disabled'}>Later tonen</button><button class="d sm" id="p3">Pagina verwijderen</button></div>`;
+  $$('[data-k]',e).forEach(x=>x.onchange=async()=>{const k=x.dataset.k,v=x.value;p[k]=k==='secs'?cs(Math.round(+v)||5,2,600):k==='n'?cs(Math.round(+v)||5,1,40):k==='pr'?+v:v;if(k==='name')$(`#pgs [data-p="${pg}"]`).textContent=pageName(p);if('wfm'.includes(k))await values().catch(()=>{});rep()});
+  const mv=j=>{[L.P[pg],L.P[j]]=[L.P[j],L.P[pg]];pg=j;scherm()};$('#p1').onclick=()=>mv(pg-1);$('#p2').onclick=()=>mv(pg+1);$('#p3').onclick=()=>{if(confirm('Deze pagina verwijderen?')){L.P.splice(pg,1);sel=-1;scherm()}}};
+ // slepen
+ let drag=null;const at=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*240/r.width,(e.clientY-r.top)*240/r.height]};
+ const hit=(x,y)=>{let best=-1;for(let i=boxes.length-1;i>=0;i--){const b=boxes[i];if(b.ring){const m=p.I[i],d=Math.hypot(x-m.x,y-m.y);if(best<0&&Math.abs(d-m.s)<Math.max(9,m.w/2+3))best=i}else if(x>b.x-4&&x<b.x+b.w+4&&y>b.y-4&&y<b.y+b.h+4)return i}return best};
+ cv.onpointerdown=e=>{const[x,y]=at(e);sel=hit(x,y);if(sel>=0){const m=p.I[sel];drag={x:m.x-x,y:m.y-y,sx:x,sy:y,go:false};cv.setPointerCapture(e.pointerId)}list();props();paint(cv,p,true)};
+ cv.onpointermove=e=>{if(!drag)return;const[x,y]=at(e),m=p.I[sel],b=boxes[sel];if(!drag.go&&Math.hypot(x-drag.sx,y-drag.sy)<3)return;drag.go=true;m.x=cs(Math.round(x+drag.x),0,240);m.y=cs(Math.round(y+drag.y),0,235);guide=0;if(Math.abs(m.x-120)<5){m.x=120;guide|=1}const half=m.t==='t'?Math.round(b.h/2):0;if(Math.abs(m.y+half-120)<4){m.y=120-half;guide|=2}paint(cv,p,true);live()};
+ cv.onpointerup=cv.onpointercancel=()=>{if(drag&&drag.go){props();mark()}drag=null;guide=0;paint(cv,p,true)};
+ cv.onkeydown=e=>{const m=p.I[sel],d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(m&&d){e.preventDefault();m.x=cs(m.x+d[0],0,240);m.y=cs(m.y+d[1],0,235);props();rep()}if(m&&e.key==='Delete'){p.I.splice(sel,1);sel=-1;list();props();rep()}};
+ list();props();pp();paint(cv,p,true);mark();redraw=()=>{if(!drag&&document.body.contains(cv))paint(cv,p,true)};keep()}
+
+// ---------- kleuren
+const TH={'SpoolBunker':['#000000','#FFFFFF','#B2B2B2','#2A2D2A','#2BB318','#2E8BFF','#FF9500','#F5372A'],'Blauw':['#000000','#FFFFFF','#9FB3C8','#1B2733','#1E90FF','#8F7BFF','#FFB020','#FF4D4D'],'Oranje':['#000000','#FFFFFF','#BDB2A7','#2E2822','#FF7A1A','#35A7FF','#FFD21F','#FF3B5C'],'Licht':['#F4F5F2','#151815','#666E64','#D5D9D2','#18800C','#1463C4','#C96A00','#C32116'],'Hoog contrast':['#000000','#FFFFFF','#FFFFFF','#444444','#00FF44','#33BBFF','#FFE600','#FF2222']};
+async function kleuren(){const el=$('#pane');el.innerHTML='<p>Laden…</p>';await fonts();if(tab!=='kleuren')return;pg=cs(pg,0,Math.max(0,L.P.length-1));await values().catch(()=>{});
+ el.innerHTML=`<div class="ed"><div class="stage card"><div class="disp"><canvas id="cv" width="720" height="720"></canvas></div><label style="margin:18px 0 0">Voorbeeld met pagina<select id="kp">${opt(L.P.map((p,i)=>[i,pageName(p)]),pg)}</select></label></div><div class="card"><h2>Kleuren</h2><p>Deze kleuren gelden voor alle pagina's en meldingen. Per onderdeel kun je bij Scherm een andere kleur kiezen.</p><div class="chips">${Object.keys(TH).map(k=>`<button data-th="${k}">${k}</button>`).join('')}</div><div class="cols">${CN.map((n,i)=>`<label>${n}<input type="color" data-c="${i}" value="${L.C[i].toLowerCase()}"></label>`).join('')}</div></div></div>${bar()}`;
+ const cv=$('#cv'),rep=()=>{paint(cv,L.P[pg],false);mark();live()};$$('[data-c]').forEach(x=>x.oninput=()=>{L.C[+x.dataset.c]=x.value.toUpperCase();rep()});$$('[data-th]').forEach(b=>b.onclick=()=>{L.C=[...TH[b.dataset.th]];$$('[data-c]').forEach(x=>x.value=L.C[+x.dataset.c].toLowerCase());rep()});
+ $('#kp').onchange=async e=>{pg=+e.target.value;await values().catch(()=>{});rep()};bindBar(kleuren);paint(cv,L.P[pg],false);redraw=()=>{if(document.body.contains(cv))paint(cv,L.P[pg],false)};keep()}
+
+const TZ=[['CET-1CEST,M3.5.0,M10.5.0/3','Nederland, België, Duitsland, Polen'],['GMT0BST,M3.5.0/1,M10.5.0','Verenigd Koninkrijk, Ierland, Portugal'],['EET-2EEST,M3.5.0/3,M10.5.0/4','Finland, Griekenland, Oekraïne'],['EST5EDT,M3.2.0,M11.1.0','New York, Toronto'],['CST6CDT,M3.2.0,M11.1.0','Chicago'],['MST7MDT,M3.2.0,M11.1.0','Denver'],['PST8PDT,M3.2.0,M11.1.0','Los Angeles'],['AEST-10AEDT,M10.1.0,M4.1.0/3','Sydney'],['UTC0','UTC']];
+function sensoren(){$('#pane').innerHTML=`<div class="card"><h2>Extra sensoren</h2><p>Waarden uit Home Assistant, zoals de kamertemperatuur of luchtvochtigheid. Na het toevoegen kies je ze bij Scherm als onderdeel.</p><div id="sl"></div><label style="margin-top:14px">Zoek een entiteit<input id="sq" placeholder="bv. luchtvochtigheid" autocapitalize="off" spellcheck="false" ${S.haOk?'':'disabled'}></label><div id="sr"></div>${S.haOk?'':'<p class="msg e">Zoeken kan als Home Assistant in SpoolBunker is ingesteld (Instellingen → Home Assistant). Op de monitor zelf werkt het altijd.</p>'}</div>${bar()}`;
+ const ls=()=>{$('#sl').innerHTML=L.S.map((s,i)=>`<div class="li" data-i="${i}"><span>${esc(s.e)}</span><label style="margin:0;font-weight:400">Decimalen<select data-k="d" style="padding:6px">${opt([[0,'0'],[1,'1'],[2,'2']],s.d)}</select></label><label style="margin:0;font-weight:400;width:84px">Eenheid<input data-k="u" maxlength="8" value="${esc(s.u)}" placeholder="vanzelf" style="padding:6px"></label><button class="d sm" data-x>Weg</button></div>`).join('')||'<p class="hint" style="margin:0">Nog geen extra sensoren.</p>';
+  $$('#sl .li').forEach(r=>{const i=+r.dataset.i;$$('[data-k]',r).forEach(x=>x.oninput=()=>{L.S[i][x.dataset.k]=x.dataset.k==='d'?+x.value:x.value;mark()});$('[data-x]',r).onclick=()=>{L.S.splice(i,1);L.P.forEach(p=>{p.I=p.I.filter(m=>m.f!=='s'+(i+1));p.I.forEach(m=>{const g=/^s([1-8])$/.exec(m.f);if(g&&+g[1]>i+1)m.f='s'+(g[1]-1)})});ls();mark()}});mark()};
+ ls();bindBar(sensoren);let t;$('#sq').oninput=e=>{clearTimeout(t);const q=e.target.value.trim();if(q.length<2){$('#sr').innerHTML='';return}t=setTimeout(async()=>{$('#sr').innerHTML='<p class="msg">Zoeken…</p>';try{const l=lines(await api('/api/ha/list',{url:'',token:'',q}));$('#sr').innerHTML=`<div class="list" style="margin:0">${l.map((x,i)=>`<button type="button" class="net" data-i="${i}"><span>${esc(x.name||x.id)}<br><small>${esc(x.id)}</small></span><small>${esc(x.st)}</small></button>`).join('')||'<p style="padding:12px;margin:0">Niets gevonden</p>'}</div>`;
+  $$('#sr .net').forEach(b=>b.onclick=()=>{const x=l[+b.dataset.i];if(L.S.some(s=>s.e===x.id))return;if(L.S.length>=8)return alert('Je kunt maximaal 8 extra sensoren toevoegen.');L.S.push({e:x.id,d:/^-?\d+\.\d/.test(x.st)?1:0,u:''});ls()})}catch(er){$('#sr').innerHTML=`<p class="msg e">${esc(er.message)}</p>`}},400)}}
+
+function systeem(){
+ $('#pane').innerHTML=`<div class="card"><h2>Algemeen</h2><form id="fd" style="margin-top:12px"><label>Naam van deze monitor<input name="name" maxlength="40" value="${esc(S.name)}"></label><label>Tijdzone<select name="tz">${opt(TZ,S.tz)}</select></label><label>Scherm draaien<select name="rot">${opt([[0,'Niet gedraaid'],[1,'90 graden'],[2,'180 graden'],[3,'270 graden']],S.rot)}</select></label><button>Opslaan</button>${M}</form></div>
+<div class="card"><h2>Monitor</h2><dl style="margin-top:10px"><dt>Firmware</dt><dd>${esc(S.fw)}</dd><dt>Laatst gemeld</dt><dd>${S.reported_at?new Date(S.reported_at).toLocaleString('nl-NL'):'nog niet'}</dd><dt>Versie instellingen</dt><dd>${S.applied} van ${S.rev}</dd></dl><div class="row"><button class="s" id="rs">Herstarten</button></div><div class="msg" id="rm1"></div></div>
+<div class="card"><h2>Pagina's en kleuren</h2><p>Bewaar de opmaak als bestand, of zet er een terug. Hetzelfde bestand werkt ook op de webpagina van de monitor zelf.</p><div class="row"><button class="s" id="ex1">Opslaan als bestand</button><button class="s" id="im1">Terugzetten</button><button class="d" id="df">Standaard opmaak</button></div><input type="file" id="if1" accept=".txt" hidden><div class="msg" id="lm"></div></div>
+<div class="card"><h2>Alleen op de monitor zelf</h2><p>Wifi, het wachtwoord van de monitor, de koppeling met Home Assistant en firmware bijwerken kun je om veiligheidsredenen alleen op de webpagina van de monitor wijzigen.</p></div>`;
+ $('#rs').onclick=async()=>{if(!confirm('De monitor herstarten zodra hij de opdracht ophaalt?'))return;await api('/api/restart',{x:1});S=await api('/api/state');status();const m=$('#rm1');m.className='msg k';m.textContent='De monitor herstart zodra hij de opdracht ophaalt'};
+ bind('#fd',async d=>{await api('/api/display',{...d,rot:+d.rot});S=await api('/api/state');$('#ttl').textContent=S.name;status();return'Opgeslagen, de monitor neemt het over'});
+ const put=async t=>{const m=$('#lm');try{await api('/api/layout',{t});saved=text(parse(t));L=parse(saved);pg=0;sel=-1;S=await api('/api/state');status();m.className='msg k';m.textContent='Teruggezet'}catch(e){m.className='msg e';m.textContent=e.message}};
+ $('#ex1').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([saved],{type:'text/plain'}));a.download='spoolbunker-monitor.txt';a.click()};$('#im1').onclick=()=>$('#if1').click();$('#if1').onchange=async e=>{const f=e.target.files[0];if(f)put(await f.text())};
+ $('#df').onclick=async()=>{if(!confirm('Alle pagina\'s en kleuren terugzetten? Je printers en sensoren blijven staan.'))return;const d=parse(await api('/api/layout?default=1'));d.R=L.R;d.S=L.S;put(text(d))}}
+load().catch(e=>{$('#app').innerHTML=`<div class="card"><p>${esc(e.message||'Geen verbinding met SpoolBunker. Ververs de pagina.')}</p></div>`});
+if(parent!==window){document.querySelector('header').hidden=true;const mm=document.querySelector('main');mm.style.padding='0 2px 40px';mm.style.maxWidth='none';document.body.style.background='transparent'}
+</script></body></html>

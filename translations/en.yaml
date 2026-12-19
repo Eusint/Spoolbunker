@@ -1,0 +1,9 @@
+configuration:
+  default_role:
+    name: Default role
+    description: Role for Home Assistant users opening the app for the first time (viewer, editor or admin).
+  admin_users:
+    name: Administrators
+    description: Home Assistant usernames that are always administrator. Empty = the first user to open the app becomes administrator.
+network:
+  8000/tcp: "Direct access: phone app (PWA), scale and API"
