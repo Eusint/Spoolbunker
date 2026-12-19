@@ -23,10 +23,11 @@ def _404():
 
 @router.get("/meta")
 def meta(_: Principal = Depends(viewer), db: Session = Depends(get_db)):
-    from ..models import Printer
+    from ..models import Monitor, Printer
     from .. import license as lic
     ls = lic.status()
     return {"version": __version__, "printer_count": db.scalar(select(func.count(Printer.id))) or 0,
+            "monitor_count": db.scalar(select(func.count(Monitor.id))) or 0,
             "license": {"valid": ls["valid"], "reason": ls["reason"], "expiring": ls.get("expiring", False),
                         "days_left": ls.get("days_left"), "message": ls.get("message")}, "materials": services.MATERIALS, "densities": services.MATERIAL_DENSITY,
             "statuses": ["nieuw", "open", "leeg", "archief"],
@@ -39,6 +40,7 @@ def meta(_: Principal = Depends(viewer), db: Session = Depends(get_db)):
             "notify_types": appsettings.NOTIFY_TYPES,
             "open_warn_days": appsettings.get("open_warn_days"), "loan_default_days": appsettings.get("loan_default_days"),
             "public_url": appsettings.get("public_url"), "error_reports": bool(appsettings.get("error_reports")),
+            "features_off": appsettings.get("features_off") or [], "leftover_g": appsettings.get("leftover_g"),
             "install_mode": cfg.install_mode}
 
 

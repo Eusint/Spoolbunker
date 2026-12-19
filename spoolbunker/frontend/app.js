@@ -227,6 +227,7 @@ const I = {
   palette: '<path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-1-.8-1.4-.8-2.3 0-.9.7-1.6 1.6-1.6H17a4 4 0 0 0 4-4c0-4.7-4-8.5-9-8.5z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
   more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
   pin: '<path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>',
+  monitor: '<circle cx="12" cy="10" r="7.5"/><path d="M12 6v4l2.5 1.5"/><path d="M7 21h10l-1.2-4.2H8.2z"/>',
   scale: '<path d="M4 20h16l-2-11H6z"/><circle cx="12" cy="6" r="2"/><path d="M12 13v3"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
@@ -270,6 +271,12 @@ Object.assign(I, {
   send: '<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>',
   copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
   bag: '<path d="M5 8h14l-1 13H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M12 8v13M12 8S10.5 3 8 3.5 7.5 8 12 8zM12 8s1.5-5 4-4.5S16.5 8 12 8z"/>',
+  fit: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  pinstar: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  bolt2: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
 });
 const CAT_ICONS = ['spool', 'plate', 'nozzle', 'flame', 'gear', 'tool', 'box', 'chip', 'tag', 'drop', 'magnet', 'bolt', 'fan', 'cable', 'printer', 'scale', 'bag', 'home'];
 const catIcon = (name) => (I[name] ? icon(name) : name ? `<span class="emo">${esc(name)}</span>` : icon('box'));
@@ -328,26 +335,48 @@ function colorBg(f, kind = 'conic') {
 
 // ================================================================== navigatie
 const NAV = [
-  { r: '', t: 'Overzicht', i: 'home', mob: 1 },
-  { r: 'voorraad', t: 'Voorraad', i: 'spool', mob: 1 },
-  { r: 'inkoop', t: 'Inkoop', i: 'cart' },
-  { r: 'toevoegen', t: 'Toevoegen', i: 'plus', mob: 1, add: true, role: 'editor' },
-  { r: 'printers', t: 'Printers', i: 'printer', mob: 1 },
+  { r: '', t: 'Overzicht', i: 'home', mob: 1, core: 1 },
+  { r: 'voorraad', t: 'Voorraad', i: 'spool', mob: 1, core: 1 },
+  { r: 'inkoop', t: 'Inkoop', i: 'cart', core: 1, f: 'inkoop' },
+  { r: 'toevoegen', t: 'Toevoegen', i: 'plus', mob: 1, add: true, role: 'editor', core: 1 },
+  { r: 'printers', t: 'Printers', i: 'printer', mob: 1, core: 1 },
+  { r: 'projecten', t: 'Projecten', i: 'folder', f: 'projecten' },
   { r: 'filamenten', t: 'Filamenten', i: 'palette' },
   { r: 'locaties', t: 'Locaties', i: 'pin' },
-  { r: 'vrienden', t: 'Vrienden', i: 'users' },
-  { r: 'uitlenen', t: 'Uitlenen', i: 'hand' },
-  { r: 'statistieken', t: 'Statistieken', i: 'chart' },
-  { r: 'telronde', t: 'Telronde', i: 'clipboard', noSide: 1 },
-  { r: 'kleur', t: 'Kleur zoeken', i: 'drop2', noSide: 1 },
-  { r: 'ontwikkelaar', t: 'Meldingen bekijken', i: 'bell', noSide: 1 },
-  { r: 'feedback', t: 'Mijn meldingen', i: 'bell', noSide: 1 },
-  { r: 'weegschalen', t: 'Weegschalen', i: 'scale' },
+  { r: 'vrienden', t: 'Vrienden', i: 'users', f: 'vrienden' },
+  { r: 'uitlenen', t: 'Uitlenen', i: 'hand', f: 'uitlenen' },
+  { r: 'statistieken', t: 'Statistieken', i: 'chart', f: 'statistieken' },
+  { r: 'restjes', t: 'Restjes', i: 'refill', f: 'restjes' },
+  { r: 'telronde', t: 'Telronde', i: 'clipboard', f: 'telronde' },
+  { r: 'kleur', t: 'Kleur zoeken', i: 'drop2', f: 'kleur' },
+  { r: 'weegschalen', t: 'Weegschalen', i: 'scale', f: 'weegschalen' },
+  { r: 'monitoren', t: 'Monitoren', i: 'monitor', core: 1, f: 'monitoren' },
   { r: 'meldingen', t: 'Meldingen', i: 'bell' },
-  { r: 'instellingen', t: 'Instellingen', i: 'gear' },
-  { r: 'meer', t: 'Meer', i: 'more', mob: 1, mobOnly: true },
+  { r: 'ontwikkelaar', t: 'Meldingen bekijken', i: 'bell', hidden: 1 },
+  { r: 'feedback', t: 'Mijn meldingen', i: 'bell', hidden: 1 },
+  { r: 'instellingen', t: 'Instellingen', i: 'gear', bottom: 1 },
+  { r: 'meer', t: 'Meer', i: 'more', mob: 1 },
 ];
-const MORE = ['vriendvoorraad', 'ontwikkelaar', 'feedback', 'inkoop', 'filamenten', 'locaties', 'vrienden', 'uitlenen', 'statistieken', 'telronde', 'kleur', 'weegschalen', 'meldingen', 'instellingen', 'meer'];
+// functies die je kunt uitzetten (Instellingen → Algemeen → Functies): menu en schermen worden rustiger
+const FEATURES = [
+  ['inkoop', 'Inkoop', 'Bestellijst, bestellingen, voorraadniveaus en groepsbestellingen'],
+  ['projecten', 'Projecten', 'Prints groeperen met totale grammen, kosten en uren'],
+  ['vrienden', 'Vrienden', 'Koppelen, voorraad bij vrienden, verzoeken en verkoop'],
+  ['uitlenen', 'Uitlenen', 'Bijhouden wat je hebt uitgeleend of geleend'],
+  ['statistieken', 'Statistieken', 'Verbruik, kosten en printers door de tijd'],
+  ['restjes', 'Restjes', 'Rollen met weinig filament en "past dit nog?"'],
+  ['telronde', 'Telronde', 'Voorraad tellen per locatie'],
+  ['kleur', 'Kleur zoeken', 'Filament zoeken op kleur (ook met de camera)'],
+  ['weegschalen', 'Weegschalen', 'ESP-weegschalen koppelen'],
+  ['monitoren', 'Monitoren', 'Ronde printerschermpjes (SpoolBunker Monitor)'],
+  ['labels', 'Labels', 'Labels en QR-codes printen'],
+  ['voorspelling', 'Voorspelling', 'Uitrekenen wanneer filament op is'],
+  ['droogbox', 'Droogbox-sensoren', 'Luchtvochtigheid uit Home Assistant'],
+];
+const featOn = (f) => !f || !(state.meta?.features_off || []).includes(f);
+const DEFAULT_PINS = ['filamenten', 'locaties'];
+const navPins = () => (Array.isArray(state.me?.prefs?.nav_pins) ? state.me.prefs.nav_pins : DEFAULT_PINS);
+const MORE = ['vriendvoorraad', 'ontwikkelaar', 'feedback', 'inkoop', 'projecten', 'filamenten', 'locaties', 'vrienden', 'uitlenen', 'statistieken', 'restjes', 'telronde', 'kleur', 'weegschalen', 'monitoren', 'meldingen', 'instellingen', 'meer'];
 
 // Voorraad-submenu in de zijbalk: hoofdcategorieën, en van de open categorie de subcategorieën
 function stockNav(route, params) {
@@ -404,27 +433,63 @@ const fbNav = (route) => `<a href="#" class="fbbtn" data-feedback>${ICON_FB}Hulp
 
 function drawNav(route, params) {
   const noPrinters = state.meta && !state.meta.printer_count;
-  const items = NAV.filter((n) => (!n.role || can(n.role)) && !(n.r === 'printers' && noPrinters))
-    .map((n) => (n.r === 'inkoop' && noPrinters ? { ...n, mob: 1 } : n));
-  $('#sidebar').innerHTML = `<div class="brand"><img class="logo-img" src="icons/icon.svg" alt=""><span>Spool<span class="mates">Bunker</span></span></div>` +
-    items.filter((n) => !n.mobOnly && !n.noSide).map((n) => `<a href="#/${n.r}${n.r === 'voorraad' && state.cats?.length ? `?cat=${(state.cats.find((c) => c.kind === 'filament' && !c.hidden) || state.cats.find((c) => !c.hidden) || {}).id || ''}` : ''}" class="${route === n.r && (n.r !== 'voorraad' || (!params?.get('cat') && !SPOOL_PARAMS.some((k) => params?.has(k)))) ? 'active' : ''}">${icon(n.i)}${n.t}${n.r === 'meldingen' && state.unread ? ` <span class="badge err" style="margin-left:auto">${state.unread}</span>` : ''}</a>${n.r === 'voorraad' ? stockNav(route, params) : ''}`).join('') +
-    `<div class="spacer"></div>${fbNav(route)}<a href="#" data-logout>${icon('logout')}Uitloggen</a><div class="ver">v${esc(state.meta?.version || '')}</div>`;
+  const items = NAV.filter((n) => (!n.role || can(n.role)) && featOn(n.f) && !n.hidden && !(n.r === 'printers' && noPrinters) && !(n.r === 'monitoren' && !state.meta?.monitor_count));
+  const pins = navPins();
+  const side = items.filter((n) => n.core || pins.includes(n.r));
+  const link = (n) => `<a href="#/${n.r}${n.r === 'voorraad' && state.cats?.length ? `?cat=${(state.cats.find((c) => c.kind === 'filament' && !c.hidden) || state.cats.find((c) => !c.hidden) || {}).id || ''}` : ''}" class="${route === n.r && (n.r !== 'voorraad' || (!params?.get('cat') && !SPOOL_PARAMS.some((k) => params?.has(k)))) ? 'active' : ''}">${icon(n.i)}${n.t}${n.r === 'meldingen' && state.unread ? `<span class="nb">${state.unread}</span>` : ''}</a>${n.r === 'voorraad' ? stockNav(route, params) : ''}`;
+  const moreActive = route === 'meer' || (MORE.includes(route) && !side.some((n) => n.r === route) && !['instellingen'].includes(route));
+  $('#sidebar').innerHTML = `<div class="brand"><img class="logo-img" src="icons/icon.svg" alt=""><span>Spool<span class="mates">Bunker</span></span></div>`
+    + side.filter((n) => !n.bottom && n.r !== 'meer').map(link).join('')
+    + `<a href="#/meer" class="${moreActive ? 'active' : ''}">${icon('more')}Meer</a>`
+    + `<div class="spacer"></div>${items.filter((n) => n.bottom).map(link).join('')}${fbNav(route)}<a href="#" data-logout>${icon('logout')}Uitloggen</a><div class="ver">v${esc(state.meta?.version || '')}</div>`;
   let mobs = items.filter((n) => n.mob);
-  if (noPrinters) { const ink = mobs.find((n) => n.r === 'inkoop'); mobs = mobs.filter((n) => n !== ink); if (ink) mobs.splice(mobs.findIndex((n) => n.add) + 1, 0, ink); }
+  if (noPrinters && featOn('inkoop')) { const ink = items.find((n) => n.r === 'inkoop'); if (ink) mobs.splice(mobs.findIndex((n) => n.add) + 1, 0, ink); }
   $('#bottomnav').innerHTML = mobs.map((n) => {
     const active = route === n.r || (n.r === 'meer' && MORE.includes(route) && !mobs.some((m) => m.r === route));
-    return `<a href="#/${n.r}" class="${n.add ? 'add ' : ''}${active ? 'active' : ''}">${icon(n.i)}<span>${n.t}</span></a>`;
+    return n.add ? `<a href="#" class="add" data-quick aria-label="Snel">${icon('plus')}<span>Snel</span></a>`
+      : `<a href="#/${n.r}" class="${active ? 'active' : ''}">${icon(n.i)}<span>${n.t}</span></a>`;
   }).join('');
   $$('[data-logout]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); logout(); }));
   $$('[data-feedback]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); openFeedback(); }));
   $$('[data-devhub]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); openDevhub(); }));
+  $$('[data-quick]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); quickActions(); }));
+}
+
+// ------------------------------------------------------------------ snelle acties (+)
+function quickActions() {
+  const ed = can('editor');
+  const acts = [
+    ['scan', 'Scannen', 'Label, QR of doos', () => scanAndOpen()],
+    ...(ed ? [['weight', 'Verbruik afboeken', 'Rol kiezen en gram afboeken', () => pickSpool('Verbruik afboeken', (s) => openSpool(s.id))],
+      ['scale', 'Rol wegen', 'Gewicht bijwerken', () => pickSpool('Rol wegen', (s) => openSpool(s.id))],
+      ['spool', 'Rol toevoegen', 'Nieuwe rol(len) filament', () => { location.hash = '#/toevoegen'; }],
+      ['box', 'Artikel toevoegen', 'Plaat, nozzle, onderdeel', async () => { await loadCats(); const c = (state.cats || []).find((x) => x.kind !== 'filament' && !x.hidden); editItem(null, c?.id || null, () => render()); }]] : []),
+    ...(featOn('restjes') ? [['fit', 'Past dit nog?', 'Welke rol heeft genoeg voor een print', () => { location.hash = '#/restjes?past=1'; }]] : []),
+  ];
+  const sh = sheet(`${head('Snel')}<div class="card list pad0">${acts.map((a, i) => `<a class="item click" href="#" data-qa="${i}">${icon(a[0])}<div class="grow"><b>${a[1]}</b><div class="small muted">${a[2]}</div></div><span class="muted">›</span></a>`).join('')}</div>`);
+  $$('[data-qa]', sh.body).forEach((b) => (b.onclick = (e) => { e.preventDefault(); sh.close(); acts[Number(b.dataset.qa)][3](); }));
+}
+async function pickSpool(title, then) {
+  const sh = sheet(`${head(title)}<input type="search" id="psq" placeholder="Zoek kleur, materiaal, rolnummer…" autofocus><div id="psl" class="list" style="margin-top:10px"><div class="empty">Laden…</div></div>`);
+  const all = (await api('/spools')).filter((s) => ['nieuw', 'open'].includes(s.status));
+  const draw = () => {
+    const q = $('#psq', sh.body).value.trim().toLowerCase();
+    const rows = all.filter((s) => !q || `${s.id} ${s.filament.name} ${s.filament.material} ${s.filament.manufacturer} ${s.location?.name || ''}`.toLowerCase().includes(q))
+      .sort((a, b) => (b.status === 'open') - (a.status === 'open') || new Date(b.last_used_at || 0) - new Date(a.last_used_at || 0)).slice(0, 40);
+    $('#psl', sh.body).innerHTML = rows.map((s) => `<a class="item click" href="#" data-ps="${s.id}"><span class="swatch" style="--c:${colorBg(s.filament)};width:24px;height:24px"></span>
+      <div class="grow"><b>${esc(s.filament.name)}</b> <span class="muted">${esc(s.filament.material)} · #${s.id}</span><div class="small muted">${esc(s.filament.manufacturer || '')}${s.location ? ` · ${esc(s.location.name)}` : ''}</div></div><b class="num">${g(s.remaining_weight)}</b></a>`).join('') || '<div class="empty">Geen rollen gevonden</div>';
+    $$('[data-ps]', sh.body).forEach((a) => (a.onclick = (e) => { e.preventDefault(); sh.close(); then(all.find((x) => x.id === Number(a.dataset.ps))); }));
+  };
+  draw();
+  $('#psq', sh.body).addEventListener('input', draw);
 }
 
 function drawTopbar() {
   const showBell = state.me?.notify_inapp !== false && state.me?.id;
-  $('#topbar-actions').innerHTML = (state.me?.id || can('viewer') ? `<button class="icon-btn" id="scanbtn" aria-label="Scannen" title="Label of doos scannen">${icon('scan')}</button>` : '') + (showBell
+  $('#topbar-actions').innerHTML = (can('viewer') ? `<button class="icon-btn desk-only" id="quickbtn" aria-label="Snel" title="Snelle acties">${icon('bolt2')}</button>` : '') + (state.me?.id || can('viewer') ? `<button class="icon-btn" id="scanbtn" aria-label="Scannen" title="Label of doos scannen">${icon('scan')}</button>` : '') + (showBell
     ? `<a class="icon-btn" href="#/meldingen" aria-label="Meldingen">${icon('bell')}${state.unread ? `<span class="badge-dot">${state.unread > 99 ? '99+' : state.unread}</span>` : ''}</a>` : '');
   $('#scanbtn')?.addEventListener('click', scanAndOpen);
+  $('#quickbtn')?.addEventListener('click', quickActions);
 }
 
 async function pollUnread() {
@@ -463,6 +528,7 @@ async function render() {
       if (ul && LANGS[ul] && ul !== LANG) { setLang(ul); location.reload(); return; }
       if (!ul) api('/auth/me/view', { method: 'PUT', body: { key: 'lang', value: LANG } }).catch(() => {});
       pollUnread();
+      if (state.meta?.license?.valid !== false) setTimeout(whatsNew, 1200);
       if (state.meta?.license?.valid !== false) { loadFeedbackState(); setTimeout(() => loadFriendStock(), 1500); clearInterval(render._fs); render._fs = setInterval(() => loadFriendStock(true), 300000); }
       clearInterval(render._poll);
       render._poll = setInterval(pollUnread, 30000);
@@ -485,6 +551,8 @@ async function render() {
     bb.classList.toggle('hidden', !ok);
     if (ok) { bb.href = backTo; bb.textContent = `‹ ${backTo.startsWith('#/voorraad') ? 'Voorraad' : 'Terug'}`; }
   }
+  const navEntry = NAV.find((n) => n.r === route) || (route === 'vriendvoorraad' ? { f: 'vrienden' } : null);
+  if (navEntry && !featOn(navEntry.f)) { location.hash = '#/'; return; }
   const v = VIEWS[route] || VIEWS[''];
   trackView(VIEWS[route] ? route || 'overzicht' : 'overzicht');
   if (!state.cats) await loadCats().catch(() => {});
@@ -533,6 +601,29 @@ async function viewLicenseGate(view) {
   </div>`;
   bindLicenseForm(view, () => { location.hash = '#/'; render(); });
   $('[data-logout]', view)?.addEventListener('click', () => logout());
+}
+
+// "Wat is er nieuw" — één keer na een update
+function mdLite(t) {
+  return esc(t || '').split('\n').map((l) => (/^\s*[-*] /.test(l) ? `<li>${l.replace(/^\s*[-*] /, '')}</li>` : /^#+ /.test(l) ? `<b class="wn-h">${l.replace(/^#+ /, '')}</b>` : l.trim() ? `<p>${l}</p>` : ''))
+    .join('').replace(/(<li>[\s\S]*?<\/li>)+/g, (m) => `<ul>${m}</ul>`).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/<p><b>([^<]+)<\/b><\/p>/g, '<b class="wn-h">$1</b>').replace(/\*([^*]+)\*/g, '<i>$1</i>');
+}
+async function whatsNew(force = false) {
+  const cur = state.meta?.version;
+  if (!cur) return;
+  let seen = null;
+  try { seen = localStorage.getItem('sb_seen_version'); } catch { /* */ }
+  const save = () => { try { localStorage.setItem('sb_seen_version', cur); } catch { /* */ } };
+  if (!force && !seen) return save();          // eerste keer op dit apparaat: niets tonen
+  if (!force && seen === cur) return;
+  const r = await api(`/whatsnew?since=${encodeURIComponent(force ? '' : seen)}`).catch(() => null);
+  save();
+  const rel = (r?.releases || []).slice(0, force ? 1 : 5);
+  if (!rel.length) return;
+  const sh = sheet(`${head('Wat is er nieuw', `SpoolBunker ${esc(cur)}${!force && seen ? ` · bijgewerkt van ${esc(seen)}` : ''}`)}
+    <div class="wn" translate="no">${rel.map((x) => `<div class="wn-v"><div class="row"><span class="pill info">v${esc(x.version)}</span><b class="grow">${esc(x.title || '')}</b>${x.released_at ? `<span class="small muted">${new Date(x.released_at).toLocaleDateString(LOCALE)}</span>` : ''}</div>${mdLite(x.notes)}</div>`).join('')}</div>
+    <button class="btn grad block" data-close style="margin-top:12px">Top, verder</button>`);
+  sh.el.classList.add('wide');
 }
 
 async function loadRefs() {
@@ -762,6 +853,27 @@ const DASH_BLOCKS = [
 ];
 const DASH_OFF = ['verbruik', 'printuren', 'onderweg', 'uitgeleend'];
 
+// startgids voor nieuwe installaties: een paar stappen, die zichzelf afvinken
+async function onboardingCard(s) {
+  if (!can('editor') || !state.me?.id || state.me?.prefs?.onboarding_done) return '';
+  await loadRefs();
+  const steps = [
+    { done: (state.locations || []).some((l) => !l.printer_id), t: 'Locaties aanmaken', d: 'Waar liggen je rollen? Bijv. kast, droogbox, AMS.', href: '#/locaties' },
+    { done: (state.meta?.printer_count || 0) > 0, t: 'Printer koppelen', d: 'Live status, AMS-rollen en automatisch afboeken (Bambu Lab).', href: '#/instellingen?tab=printers', opt: 1 },
+    { done: s.spools_total > 0, t: 'Eerste rol toevoegen', d: 'Scan de doos of kies het filament; daarna gaat het steeds sneller.', href: '#/toevoegen' },
+    { done: 'Notification' in window && Notification.permission === 'granted', t: 'Pushmeldingen aanzetten', d: 'Bericht als iets bijna op is of een print klaar is.', href: '#', id: 'gdpush', opt: 1 },
+    ...(featOn('vrienden') ? [{ done: false, t: 'Vrienden koppelen', d: 'Elkaars voorraad zien en filament lenen.', href: '#/vrienden', opt: 1, check: 'fr' }] : []),
+  ];
+  if (featOn('vrienden')) { try { steps[steps.length - 1].done = (await api('/friends')).friends.length > 0; } catch { /* */ } }
+  const req = steps.filter((x) => !x.opt);
+  if (req.every((x) => x.done) && steps.filter((x) => x.done).length >= steps.length - 1) return '';
+  const n = steps.filter((x) => x.done).length;
+  return `<div class="card guide" id="guide" style="margin-bottom:14px"><div class="row"><b class="grow">👋 Aan de slag met SpoolBunker</b><span class="small muted">${n} van ${steps.length}</span><button class="icon-btn sm" id="gdx" title="Verbergen">✕</button></div>
+    <div class="bar" style="margin:10px 0 6px"><i style="width:${Math.round(100 * n / steps.length)}%"></i></div>
+    <div class="list">${steps.map((x) => `<a class="item ${x.done ? '' : 'click'}" href="${x.done ? '#' : x.href}" ${x.id && !x.done ? `id="${x.id}"` : ''} style="${x.done ? 'opacity:.6;pointer-events:none' : ''}">
+      <span class="gchk ${x.done ? 'on' : ''}">${x.done ? '✓' : ''}</span><div class="grow"><b>${x.t}</b>${x.opt ? ' <span class="muted small">(optioneel)</span>' : ''}<div class="small muted">${x.d}</div></div>${x.done ? '' : '<span class="muted">›</span>'}</a>`).join('')}</div></div>`;
+}
+
 function dashLayout() {
   let saved = state.me?.prefs?.dashboard;
   if (!saved) { try { saved = JSON.parse(localStorage.getItem('fv_dashboard') || 'null'); } catch { saved = null; } }
@@ -800,7 +912,8 @@ function dashEditor(onDone) {
 
 VIEWS[''] = async (view) => {
   const lay = dashLayout();
-  const on = (id) => [...lay.tiles, ...lay.blocks].some((x) => x.id === id && x.on);
+  const BLOCK_FEAT = { uitgeleend: 'uitlenen', onderweg: 'inkoop', minimum: 'inkoop', voorspelling: 'voorspelling', droogbox: 'droogbox', statistieken: 'statistieken' };
+  const on = (id) => featOn(BLOCK_FEAT[id]) && [...lay.tiles, ...lay.blocks].some((x) => x.id === id && x.on);
   const need = (...ids) => ids.some(on);
   const [s, usage, printers, wk, shop, loans] = await Promise.all([
     api('/summary'),
@@ -861,6 +974,7 @@ VIEWS[''] = async (view) => {
       <div class="grow"><div>${esc(u.filament?.label || `Rol #${u.spool_id}`)}</div><div class="small muted">${ago(u.created_at)} · ${esc(u.source)}${u.actor ? ` · ${esc(u.actor)}` : ''}</div></div>
       <b class="num">${g(u.delta)}</b></div>`).join('') || '<div class="empty">Nog geen verbruik geregistreerd</div>'}</div>`,
   };
+  const guide = await onboardingCard(s);
   const annDismissed = (() => { try { return JSON.parse(localStorage.getItem('sb_ann_hidden') || '[]'); } catch { return []; } })();
   const anns = (await api('/announcements').catch(() => [])).filter((a) => !annDismissed.includes(a.id));
   const annBanner = anns.map((a) => `<div class="card ann ann-${esc(a.level)}" style="margin-bottom:12px"><div class="row" style="align-items:flex-start">${icon(a.level === 'warn' ? 'alert' : a.level === 'update' ? 'refresh' : 'bell')}
@@ -868,10 +982,12 @@ VIEWS[''] = async (view) => {
     <button class="icon-btn sm" data-annx="${a.id}" aria-label="Sluiten">✕</button></div></div>`).join('');
   const lic = state.meta?.license;
   const licBanner = lic?.expiring ? `<a class="card row" href="#/instellingen?tab=licentie" style="margin-bottom:12px;border-color:var(--warn)">${icon('alert')}<span class="grow">${esc(lic.message || `Je licentie verloopt over ${lic.days_left} dag(en).`)}${lic.message ? '' : ' Verleng hem op tijd.'}</span><b>Verlengen ›</b></a>` : '';
-  view.innerHTML = `${annBanner}${licBanner}${tiles ? `<div class="stats">${tiles}</div>` : ''}
+  view.innerHTML = `${guide}${annBanner}${licBanner}${tiles ? `<div class="stats">${tiles}</div>` : ''}
     ${lay.blocks.filter((b) => b.on).map((b) => BLOCK[b.id]()).join('')}
     <div class="row" style="justify-content:center;margin-top:18px"><button class="btn sm ghost" id="dashedit">${icon('gear')} Overzicht aanpassen</button></div>`;
   $('#dashedit', view).onclick = () => dashEditor(() => VIEWS[''](view));
+  $('#gdx', view)?.addEventListener('click', async () => { await api('/auth/me/view', { method: 'PUT', body: { key: 'onboarding_done', value: true } }); state.me.prefs = { ...(state.me.prefs || {}), onboarding_done: true }; $('#guide', view)?.remove(); });
+  $('#gdpush', view)?.addEventListener('click', (e) => { e.preventDefault(); location.hash = '#/instellingen?tab=meldingen'; });
   $$('[data-annx]', view).forEach((b) => (b.onclick = () => { localStorage.setItem('sb_ann_hidden', JSON.stringify([...annDismissed, Number(b.dataset.annx)].slice(-100))); b.closest('.ann').remove(); }));
   bindSpoolCards(view, render);
   every(15000, () => parseHash().route === '' && VIEWS[''](view).catch(() => {}));
@@ -1477,7 +1593,7 @@ async function openSpool(id, onChange = () => {}) {
       ${ed ? `<div class="row wrap" style="margin-top:16px">
         <button class="btn" id="dup">${icon('plus')} Nog zo'n rol</button>
         <button class="btn" id="edit">Bewerken</button>
-        <button class="btn" id="lbl">${icon('label')} Label</button>
+        ${featOn('labels') ? `<button class="btn" id="lbl">${icon('label')} Label</button>` : ''}
         <button class="btn" id="res">${icon('lock')} Reserveren</button>
         ${!s.loan ? `<button class="btn" id="loan">${icon('hand')} Uitlenen</button>` : ''}
         ${s.status !== 'leeg' ? '<button class="btn" id="empty">Markeer leeg</button>' : ''}
@@ -1493,7 +1609,7 @@ async function openSpool(id, onChange = () => {}) {
     $('#move', sh.body).onchange = async (e) => changed(await run(() => api(`/spools/${id}/move`, { body: { location_id: num(e.target.value) } }), 'Verplaatst'));
     $('#dup', sh.body).onclick = async () => { const n = await run(() => api(`/spools/${id}/duplicate`, { method: 'POST' }), (r) => `Rol #${r.id} toegevoegd`); onChange(); sh.close(); openSpool(n.id, onChange); };
     $('#edit', sh.body).onclick = () => editSpool(s, changed);
-    $('#lbl', sh.body).onclick = () => printLabels({ spool_ids: [id] });
+    $('#lbl', sh.body)?.addEventListener('click', () => printLabels({ spool_ids: [id] }));
     const reload = async () => changed(await api(`/spools/${id}`));
     $('#res', sh.body).onclick = () => reserveSheet(id, reload);
     $('#loan', sh.body)?.addEventListener('click', () => loanSheet({ spool_id: id, label: `#${id} ${f.manufacturer} ${f.material} ${f.name}` }, reload));
@@ -2100,7 +2216,9 @@ async function printerDetail(p, onChange = () => {}) {
   let days = 30;
   const JOB = { klaar: ['ok', 'gelukt'], mislukt: ['warn', 'mislukt'], geannuleerd: ['', 'gestopt'], bezig: ['info', 'bezig'], onbekend: ['', 'onbekend'] };
   const draw = async () => {
-    const [st, jobs] = await Promise.all([api(`/printers/${p.id}/stats?days=${days}`), api(`/printers/${p.id}/jobs?limit=40`)]);
+    const [st, jobs, projs, pr] = await Promise.all([api(`/printers/${p.id}/stats?days=${days}`), api(`/printers/${p.id}/jobs?limit=40`),
+      featOn('projecten') ? api('/projects').catch(() => []) : [], api('/printers').then((l) => l.find((x) => x.id === p.id)).catch(() => p)]);
+    const pname = (id) => projs.find((x) => x.id === id)?.name;
     const c = st.counters;
     const buckets = st.days.map((d) => { const x = new Date(d); return { key: d, label: days <= 14 ? x.toLocaleDateString(LOCALE, { weekday: 'short' }) : `${x.getDate()}/${x.getMonth() + 1}` }; });
     sh.body.innerHTML = `${head(`${esc(p.name)}`, `${esc(p.model || '')}${c.since ? ` · geteld sinds ${new Date(c.since).toLocaleDateString(LOCALE)}` : ''}`)}
@@ -2115,13 +2233,35 @@ async function printerDetail(p, onChange = () => {}) {
       </div>
       <div class="chips" style="margin:14px 0 6px">${[7, 30, 90, 365].map((d) => `<a href="#" class="chip ${d === days ? 'on' : ''}" data-days="${d}">${d === 7 ? 'Week' : d === 30 ? 'Maand' : d === 90 ? '3 mnd' : 'Jaar'}</a>`).join('')}</div>
       <div class="card stack"><div class="small muted">Printuren per dag · ${nf(st.hours.reduce((a, b) => a + b, 0), 1)} u, ${st.prints.reduce((a, b) => a + b, 0)} prints</div>${statBars(buckets, st.hours, (v) => `${nf(v, 1)}u`)}</div>
+      ${featOn('projecten') && can('editor') ? `<div class="card row wrap" style="margin-top:12px">${icon('folder')}<div class="grow"><b>Project</b><div class="small muted">Nieuwe prints van deze printer komen automatisch bij dit project.</div></div>
+        <select id="pproj" style="max-width:220px"><option value="">— geen —</option>${projs.filter((x) => x.status === 'actief').map((x) => `<option value="${x.id}" ${pr?.project_id === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}<option value="new">+ Nieuw project…</option></select></div>` : ''}
       <h2>Laatste prints</h2>
-      <div class="card list pad0">${jobs.map((j) => `<div class="item"><div class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(j.file || 'Print')}</b><div class="small muted">${clockTime(j.started_at)} · ${durTxt(j.minutes)}${j.total_layers ? ` · ${j.total_layers} lagen` : ''}${j.grams ? ` · ${g(j.grams)}` : ''}${j.error ? ` · fout ${esc(j.error)}` : ''}</div>${j.cost_total != null ? `<div class="small"><b>${eur(j.cost_total)}</b> <span class="muted">(filament ${j.cost_filament != null ? eur(j.cost_filament) : '—'} · stroom ${j.cost_energy != null ? eur(j.cost_energy) : '—'})</span></div>` : ''}</div><span class="pill ${JOB[j.status]?.[0] || ''}">${JOB[j.status]?.[1] || esc(j.status)}</span></div>`).join('') || '<div class="empty">Nog geen prints geregistreerd. Ze verschijnen hier vanaf nu automatisch.</div>'}</div>
+      <div class="card list pad0">${jobs.map((j) => `<div class="item"><div class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(j.file || 'Print')}</b>${featOn('projecten') ? `<a href="#" class="small" data-jp="${j.id}">${j.project_id ? `${icon('folder')} ${esc(pname(j.project_id) || 'project')}` : (can('editor') ? '+ project' : '')}</a>` : ''}<div class="small muted">${clockTime(j.started_at)} · ${durTxt(j.minutes)}${j.total_layers ? ` · ${j.total_layers} lagen` : ''}${j.grams ? ` · ${g(j.grams)}` : ''}${j.error ? ` · fout ${esc(j.error)}` : ''}</div>${j.cost_total != null ? `<div class="small"><b>${eur(j.cost_total)}</b> <span class="muted">(filament ${j.cost_filament != null ? eur(j.cost_filament) : '—'} · stroom ${j.cost_energy != null ? eur(j.cost_energy) : '—'})</span></div>` : ''}</div><span class="pill ${JOB[j.status]?.[0] || ''}">${JOB[j.status]?.[1] || esc(j.status)}</span></div>`).join('') || '<div class="empty">Nog geen prints geregistreerd. Ze verschijnen hier vanaf nu automatisch.</div>'}</div>
       ${can('admin') ? `<details class="section" style="margin-top:12px"><summary>Urenteller instellen</summary><form class="stack" id="cnt">
         <div class="small muted">De app telt de uren zelf vanaf het moment dat de printer gekoppeld is. Wil je het totaal laten kloppen met de printer? Vul de printuren in die de printer zelf toont (Bambu: Instellingen → Apparaat → Printtijd, of in Bambu Handy).</div>
         <label class="field"><span>Printuren volgens de printer</span><input type="number" step="0.1" min="0" name="base_print_hours" value="${c.print_hours}"></label>
         <div class="row"><button class="btn grad grow">Opslaan</button><button type="button" class="btn danger" id="creset">Tellers op nul</button></div></form></details>` : ''}`;
     $$('[data-days]', sh.body).forEach((a) => (a.onclick = (e) => { e.preventDefault(); days = Number(a.dataset.days); draw(); }));
+    $('#pproj', sh.body)?.addEventListener('change', async (e) => {
+      let v = e.target.value;
+      if (v === 'new') { const n = await newProject(); if (!n) { e.target.value = pr?.project_id || ''; return; } v = n.id; }
+      await run(() => api(`/printers/${p.id}/project`, { method: 'PUT', body: { project_id: v ? Number(v) : null } }), v ? 'Project gekoppeld' : 'Ontkoppeld');
+      draw();
+    });
+    $$('[data-jp]', sh.body).forEach((a) => (a.onclick = async (e) => {
+      e.preventDefault();
+      if (!can('editor')) { const j = jobs.find((x) => x.id === Number(a.dataset.jp)); if (j?.project_id) location.hash = `#/projecten?id=${j.project_id}`; return; }
+      const j = jobs.find((x) => x.id === Number(a.dataset.jp));
+      const ps = sheet(`${head('Print bij project', esc(j.file || 'Print'))}<div class="card list pad0">${projs.map((x) => `<a class="item click" href="#" data-pp="${x.id}">${icon('folder')}<span class="grow">${esc(x.name)}${x.status === 'klaar' ? ' <span class="muted small">(klaar)</span>' : ''}</span>${x.id === j.project_id ? '✓' : ''}</a>`).join('')}
+        <a class="item click" href="#" data-pp="new">${icon('plus')}<span class="grow">Nieuw project…</span></a>${j.project_id ? `<a class="item click" href="#" data-pp="">${icon('trash')}<span class="grow">Uit project halen</span></a>` : ''}</div>`);
+      $$('[data-pp]', ps.body).forEach((b) => (b.onclick = async (ev) => {
+        ev.preventDefault();
+        let v = b.dataset.pp;
+        if (v === 'new') { const n = await newProject(); if (!n) return; v = n.id; }
+        await run(() => api(`/printjobs/${j.id}/project`, { method: 'PUT', body: { project_id: v ? Number(v) : null } }), 'Opgeslagen');
+        ps.close(); draw();
+      }));
+    }));
     $('#cnt', sh.body)?.addEventListener('submit', async (e) => { e.preventDefault(); await run(() => api(`/printers/${p.id}/counters`, { method: 'PUT', body: { base_print_hours: num(e.target.base_print_hours.value) } }), 'Urenteller bijgewerkt'); draw(); onChange(); });
     $('#creset', sh.body)?.addEventListener('click', async () => { if (!(await confirmBox('Uren- en printtellers op nul zetten? De printgeschiedenis blijft staan.'))) return; await run(() => api(`/printers/${p.id}/counters`, { method: 'PUT', body: { reset: true } }), 'Op nul gezet'); draw(); onChange(); });
   };
@@ -2351,7 +2491,7 @@ VIEWS.locaties = async (view) => {
         <div class="grow"><a href="#/voorraad?loc=${l.id}"><b>${esc(l.name)}</b></a>
           <div class="small muted">${kinds[l.kind] || l.kind}${!sub && l.owner ? ` · eigenaar <b>${esc(l.owner)}</b>` : ''} · ${cnt(sub ? l.spool_count : l.total_spools, sub ? l.item_count : l.total_items)}</div></div>
         ${boxes[l.id] ? `<span class="pill ${boxes[l.id].too_humid ? 'warn' : 'ok'}" title="${boxes[l.id].sensor_at ? `bijgewerkt ${ago(boxes[l.id].sensor_at)}` : 'nog geen meting'}">${boxes[l.id].humidity != null ? `${nf(boxes[l.id].humidity, 0)}%` : '—'}${boxes[l.id].temperature != null ? ` · ${nf(boxes[l.id].temperature, 1)}°C` : ''}</span>` : ''}
-        ${ed && l.kind === 'droogbox' ? `<button class="icon-btn sm" data-sens="${l.id}" title="Sensoren uit Home Assistant">${icon('drop')}</button>` : ''}
+        ${ed && l.kind === 'droogbox' && featOn('droogbox') ? `<button class="icon-btn sm" data-sens="${l.id}" title="Sensoren uit Home Assistant">${icon('drop')}</button>` : ''}
         ${ed && !l.printer_id ? `${sub ? '' : `<button class="icon-btn sm" data-addsub="${l.id}" title="Sublocatie toevoegen">${icon('plus')}</button>`}<button class="btn sm ghost" data-lid="${l.id}">Wijzig</button>` : ''}</div>`;
   view.innerHTML = `
     ${ed ? `<div class="row" style="margin-bottom:12px"><button class="btn grad" id="newloc">${icon('plus')} Hoofdlocatie</button></div>` : ''}
@@ -2483,6 +2623,88 @@ function bindAsk(root, friends) {
     askSheet(d, friends.find((f) => f.id === d.fid)?.name || 'vriend');
   }));
 }
+
+// ================================================================== projecten
+async function newProject(p = null) {
+  return new Promise((resolve) => {
+    const sh = sheet(`${head(p ? 'Project wijzigen' : 'Nieuw project')}<form class="stack" id="pf">
+      <label class="field"><span>Naam</span><input type="text" name="name" required maxlength="120" value="${esc(p?.name || '')}" placeholder="Bijv. Cosplay helm"></label>
+      <label class="field"><span>Notitie</span><textarea name="note" rows="3">${esc(p?.note || '')}</textarea></label>
+      ${p ? `<label class="field"><span>Status</span><select name="status"><option value="actief" ${p.status === 'actief' ? 'selected' : ''}>Actief</option><option value="klaar" ${p.status === 'klaar' ? 'selected' : ''}>Klaar</option></select></label>` : ''}
+      <button class="btn grad block">${p ? 'Opslaan' : 'Aanmaken'}</button></form>`);
+    sh.el.addEventListener('sheetclose', () => resolve(null));
+    $('#pf', sh.body).onsubmit = async (e) => {
+      e.preventDefault();
+      const d = formData(e.target);
+      const r = await run(() => api(p ? `/projects/${p.id}` : '/projects', { method: p ? 'PUT' : 'POST', body: { status: 'actief', ...d } }), p ? 'Opgeslagen' : 'Project aangemaakt');
+      resolve(r); sh.close();
+    };
+  });
+}
+VIEWS.projecten = async (view, params) => {
+  const id = Number(params.get('id')) || null;
+  if (id) return projectDetail(view, id);
+  const list = await api('/projects');
+  const card = (p) => `<a class="card click proj" href="#/projecten?id=${p.id}"><div class="row">${icon('folder')}<b class="grow ell">${esc(p.name)}</b>${p.status === 'klaar' ? '<span class="pill">klaar</span>' : p.printers.length ? `<span class="pill info">${esc(p.printers.join(', '))}</span>` : ''}</div>
+    <div class="pmini"><div><b>${p.prints}</b><span>prints</span></div><div><b>${p.grams >= 1000 ? `${nf(p.grams / 1000, 2)} kg` : `${nf(p.grams, 0)} g`}</b><span>filament</span></div><div><b>${nf(p.hours, 1)} u</b><span>printtijd</span></div><div><b>${eur(p.cost_total)}</b><span>kosten</span></div></div></a>`;
+  const act = list.filter((p) => p.status === 'actief'), done = list.filter((p) => p.status !== 'actief');
+  view.innerHTML = `<div class="row" style="margin-bottom:12px"><div class="grow small muted">Groepeer prints, bijvoorbeeld "Cosplay helm". Koppel een printer aan een project, dan komen nieuwe prints er vanzelf bij.</div>${can('editor') ? `<button class="btn grad" id="pnew">${icon('plus')} Project</button>` : ''}</div>
+    ${act.length ? `<div class="grid">${act.map(card).join('')}</div>` : '<div class="card empty">Nog geen actieve projecten</div>'}
+    ${done.length ? `<h2>Klaar</h2><div class="grid">${done.map(card).join('')}</div>` : ''}`;
+  $('#pnew', view)?.addEventListener('click', async () => { const n = await newProject(); if (n) location.hash = `#/projecten?id=${n.id}`; });
+};
+async function projectDetail(view, id) {
+  const p = await api(`/projects/${id}`);
+  $('#title').textContent = p.name;
+  view.innerHTML = `<div class="row wrap" style="margin-bottom:12px"><a href="#/projecten" class="btn ghost">‹ Projecten</a><div class="grow"></div>
+      ${can('editor') ? `<button class="btn" id="pedit">Wijzigen</button>${p.status === 'actief' ? '<button class="btn" id="pdone">Afronden</button>' : ''}<button class="icon-btn" id="pdel" title="Verwijderen">${icon('trash')}</button>` : ''}</div>
+    ${p.note ? `<div class="card small" style="white-space:pre-wrap;margin-bottom:12px">${esc(p.note)}</div>` : ''}
+    <div class="grid stats4">
+      <div class="card stat">${icon('printer')}<div class="v num">${p.prints}</div><div class="l">prints · ${p.ok} gelukt${p.failed ? `, ${p.failed} mislukt` : ''}</div></div>
+      <div class="card stat">${icon('weight')}<div class="v num">${p.grams >= 1000 ? `${nf(p.grams / 1000, 2)} kg` : `${nf(p.grams, 0)} g`}</div><div class="l">filament</div></div>
+      <div class="card stat">${icon('chart')}<div class="v num">${nf(p.hours, 1)} u</div><div class="l">printtijd</div></div>
+      <div class="card stat">${icon('euro')}<div class="v num">${eur(p.cost_total)}</div><div class="l">filament ${eur(p.cost_filament)} · stroom ${eur(p.cost_energy)}</div></div>
+    </div>
+    ${p.printers.length ? `<div class="small muted" style="margin:10px 4px">Nieuwe prints van <b>${esc(p.printers.join(', '))}</b> komen automatisch bij dit project.</div>` : ''}
+    ${p.spools.length ? `<h2>Gebruikte rollen</h2><div class="card list">${p.spools.map((x) => `<a class="item click" href="#/voorraad?spool=${x.id}"><span class="swatch" style="--c:${colorBg(x)};width:22px;height:22px"></span><div class="grow"><b>${esc(x.name)}</b> <span class="muted">${esc(x.manufacturer)} ${esc(x.material)} · #${x.id}</span></div><b class="num">${g(x.grams)}</b></a>`).join('')}</div>` : ''}
+    <h2>Prints</h2><div class="card list pad0">${p.jobs.map((j) => `<div class="item"><div class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(j.file || 'Print')}</b><div class="small muted">${esc(j.printer || '')} · ${clockTime(j.started_at)} · ${durTxt(j.minutes)}${j.grams ? ` · ${g(j.grams)}` : ''}${j.cost_total != null ? ` · ${eur(j.cost_total)}` : ''}</div></div>
+      ${can('editor') ? `<button class="icon-btn sm" data-jx="${j.id}" title="Uit project halen">✕</button>` : ''}</div>`).join('') || '<div class="empty">Nog geen prints. Kies het project bij een printer, of voeg een print toe vanuit de printgeschiedenis.</div>'}</div>`;
+  $('#pedit', view)?.addEventListener('click', async () => { if (await newProject(p)) render(); });
+  $('#pdone', view)?.addEventListener('click', async () => { await run(() => api(`/projects/${id}`, { method: 'PUT', body: { name: p.name, note: p.note, status: 'klaar' } }), 'Project afgerond'); render(); });
+  $('#pdel', view)?.addEventListener('click', async () => { if (!(await confirmBox(`Project "${p.name}" verwijderen? De prints blijven bewaard.`))) return; await run(() => api(`/projects/${id}`, { method: 'DELETE' }), 'Verwijderd'); location.hash = '#/projecten'; });
+  $$('[data-jx]', view).forEach((b) => (b.onclick = async () => { await run(() => api(`/printjobs/${b.dataset.jx}/project`, { method: 'PUT', body: { project_id: null } })); render(); }));
+}
+
+// ================================================================== restjes + "past dit nog?"
+VIEWS.restjes = async (view, params) => {
+  await loadRefs();
+  const mats = [...new Set((await api('/filaments')).map((f) => f.material).filter(Boolean))].sort();
+  view.innerHTML = `<div class="card stack" style="margin-bottom:14px"><div class="row">${icon('fit')}<b class="grow">Past dit nog?</b></div>
+      <div class="small muted">Vul in hoeveel gram je print nodig heeft (staat in je slicer). Je ziet welke rollen genoeg hebben, de kleinste eerst, zodat restjes opgaan.</div>
+      <div class="row wrap"><input type="number" id="pg" min="1" placeholder="Gram nodig" style="max-width:160px" value="${esc(params.get('g') || '')}">
+        <select id="pm" style="max-width:200px"><option value="">Alle materialen</option>${mats.map((m) => `<option>${esc(m)}</option>`).join('')}</select>
+        <button class="btn grad" id="pgo">Zoeken</button></div><div id="pres"></div></div>
+    <div id="lres"><div class="empty">Laden…</div></div>`;
+  const row = (s) => `<a class="item click" href="#/voorraad?spool=${s.id}"><span class="swatch" style="--c:${colorBg(s.filament)};width:24px;height:24px"></span>
+    <div class="grow"><b>${esc(s.filament.name)}</b> <span class="muted">${esc(s.filament.manufacturer || '')} ${esc(s.filament.material)} · #${s.id}</span><div class="small muted">${s.location ? esc(s.location.name) : 'geen locatie'}</div></div>
+    <div style="min-width:90px;text-align:right"><b class="num">${g(s.remaining_weight)}</b><div class="mbar"><i style="width:${Math.min(100, s.remaining_pct || 0)}%"></i></div></div></a>`;
+  const lo = await api('/leftovers');
+  $('#lres', view).innerHTML = `<h2>Restjes <span class="muted" style="font-weight:500">(minder dan ${nf(lo.limit, 0)} g · samen ${g(lo.total_g)})</span></h2>
+    ${lo.leftovers.length ? `<div class="card list pad0">${lo.leftovers.map(row).join('')}</div>` : '<div class="card empty">Geen restjes 🎉</div>'}
+    <div class="small muted" style="margin:8px 4px">Grens aanpassen: Instellingen → Algemeen → Voorspelling en kosten.</div>`;
+  const go = async () => {
+    const gr = num($('#pg', view).value);
+    if (!gr) { $('#pres', view).innerHTML = ''; return; }
+    const r = await api(`/leftovers?grams=${gr}${$('#pm', view).value ? `&material=${encodeURIComponent($('#pm', view).value)}` : ''}`);
+    $('#pres', view).innerHTML = r.fits.length
+      ? `<div class="small" style="margin:6px 2px">Nodig met marge: <b>${g(r.needed)}</b> · ${r.fits.length} ${r.fits.length === 1 ? 'rol past' : 'rollen passen'}</div><div class="list" style="margin:0 -14px -14px">${r.fits.slice(0, 10).map(row).join('')}</div>`
+      : `<div class="small warn-t" style="margin-top:6px">Geen enkele rol heeft ${g(r.needed)}. Grootste rollen:</div><div class="list" style="margin:0 -14px -14px">${r.short.slice(0, 5).map(row).join('')}</div>`;
+  };
+  $('#pgo', view).onclick = go;
+  $('#pg', view).addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  if (params.get('past')) $('#pg', view).focus();
+  if (params.get('g')) go();
+};
 
 VIEWS.vriendvoorraad = async (view, params) => {
   $('#title').textContent = 'Bij vrienden';
@@ -2890,7 +3112,7 @@ async function openOrder(id, onChange = () => {}) {
         </div>`).join('')}</div>
       ${o.notes ? `<div class="card small" style="margin-top:10px">${esc(o.notes)}</div>` : ''}
       <div class="row wrap" style="margin-top:14px">
-        ${o.lines.some((l) => l.spool_ids.length) ? `<button class="btn" id="olbl">${icon('label')} Labels printen</button>` : ''}
+        ${featOn('labels') && o.lines.some((l) => l.spool_ids.length) ? `<button class="btn" id="olbl">${icon('label')} Labels printen</button>` : ''}
         ${ed && o.status === 'onderweg' ? '<button class="btn" id="ocomplete">Afronden</button>' : ''}
         ${ed && !o.lines.some((l) => l.spool_ids.length) ? '<button class="btn danger" id="odel">Verwijderen</button>' : ''}
       </div>`;
@@ -3672,19 +3894,167 @@ VIEWS.weegschalen = async (view) => {
   every(2000, () => parseHash().route === 'weegschalen' && draw().catch(() => {}));
 };
 
+// ================================================================== monitoren (rond printerschermpje, ook op afstand)
+const remoteLine = (m) => (m.license_changed ? '<span class="warn-t">Licentie veranderd sinds het koppelen: koppel de monitor opnieuw</span>' : !m.remote ? `<span class="warn-t">Beheer op afstand: werk de monitor bij naar firmware 2.1 en koppel opnieuw</span>`
+  : m.remote_off ? '<span class="warn-t">Beheer op afstand staat uit op de monitor zelf</span>'
+    : m.pending ? `<span class="dot"></span> Wijzigingen ${m.online ? 'worden overgenomen…' : 'wachten tot de monitor online is'}` : '<span class="dot on"></span> Beheer op afstand: alles overgenomen');
+async function refreshMetaNav() {
+  try { state.meta = await api('/meta'); drawNav(parseHash().route, parseHash().params); } catch { /* */ }
+}
+
+// Monitoren: elk gekoppeld scherm aanpassen vanuit SpoolBunker (dezelfde editor als op de monitor zelf)
+VIEWS.monitoren = async (view, params) => {
+  const d = await api('/monitors');
+  if (!d.monitors.length) {
+    view.innerHTML = `<div class="card empty">Nog geen monitor gekoppeld.${can('editor') ? '<br><br><a class="btn grad" href="#/instellingen?tab=monitoren">Monitor koppelen</a>' : ''}</div>`;
+    return;
+  }
+  const id = Number(params.get('id')) || d.monitors[0].id;
+  const m = d.monitors.find((x) => x.id === id) || d.monitors[0];
+  const editing = m.remote && !m.remote_off && !m.license_changed && can('editor');
+  const head2 = (x) => `<div class="row wrap" style="gap:10px"><span class="dot ${x.online ? 'on' : ''}"></span><b>${x.online ? 'Online' : `Offline, gezien ${ago(x.last_seen_at)}`}</b>
+      <span class="muted small">firmware ${esc(x.firmware || '?')}</span><span class="grow"></span>${editing ? '' : `<span class="small" id="mrl">${remoteLine(x)}</span>`}
+      ${can('editor') ? `<a class="btn ghost sm" href="#/instellingen?tab=monitoren">${icon('gear')} Koppeling</a>` : ''}</div>`;
+  view.innerHTML = `${d.monitors.length > 1 ? `<div class="tabs">${d.monitors.map((x) => `<a href="#/monitoren?id=${x.id}" class="${x.id === m.id ? 'on' : ''}"><span class="dot ${x.online ? 'on' : ''}"></span> ${esc(x.name)}</a>`).join('')}</div>` : ''}
+    <div class="card" id="mhead" style="margin-bottom:12px">${head2(m)}</div>
+    ${editing ? `<iframe class="moned" id="moned" src="monitor-editor.html?id=${m.id}" title="Monitor ${esc(m.name)} aanpassen"></iframe>`
+    : `<div class="card stack"><b>${m.license_changed ? 'De licentie is veranderd sinds het koppelen' : m.remote_off ? 'Beheer op afstand staat uit op de monitor' : !m.remote ? 'Deze monitor kan nog niet vanuit SpoolBunker worden aangepast' : 'Alleen bekijken'}</b>
+        <div class="small muted">${m.license_changed ? 'Uit veiligheid neemt de monitor alleen instellingen aan van de licentie waarmee hij gekoppeld is. Maak bij Instellingen → Monitoren een nieuwe koppelcode en koppel hem opnieuw.' : m.remote_off ? 'Zet op de webpagina van de monitor, onder Bronnen → SpoolBunker, <b>Beheer vanuit SpoolBunker</b> aan.'
+          : !m.remote ? 'Hij is gekoppeld met firmware ouder dan 2.1. Werk de firmware bij en koppel hem opnieuw met een nieuwe koppelcode (Instellingen → Monitoren). Dan krijgt hij zijn eigen geheime sleutel en kun je hem hier aanpassen.'
+            : 'Je hebt de rol Bewerker nodig om de monitor aan te passen.'}</div></div>`}`;
+  if (d.monitors.length > 1) $('#title').textContent = 'Monitoren';
+  every(8000, async () => {
+    if (parseHash().route !== 'monitoren' || !document.body.contains(view)) return;
+    const n = await api('/monitors').catch(() => null);
+    const x = n?.monitors.find((q) => q.id === m.id);
+    if (x && $('#mhead', view)) $('#mhead', view).innerHTML = head2(x);
+  });
+};
+
+async function monitorAdmin(view) {
+  const ed = can('editor');
+  const printers = await api('/printers');
+  const pick = (cur) => `<label class="field"><span>Printer</span><select name="printer_id" data-num>
+    <option value="">Alle printers (kies op de monitor zelf)</option>${printers.map((p) => `<option value="${p.id}" ${p.id === cur ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>`;
+  const stock = (on) => `<label class="row"><input type="checkbox" name="show_stock" ${on ? 'checked' : ''}> Mag ook de spoelvoorraad tonen</label>`;
+  const wifi = (r) => (r == null ? '' : ` · wifi ${r > -60 ? 'goed' : r > -75 ? 'matig' : 'zwak'}`);
+  let last = '';
+  const draw = async () => {
+    const d = await api('/monitors');
+    const html = `
+      ${ed ? `<div class="row" style="margin-bottom:12px"><button class="btn grad" id="madd">${icon('plus')} Monitor koppelen</button></div>` : ''}
+      <div class="grid">${d.monitors.map((m) => `
+        <div class="card stack">
+          <div class="row"><div class="printer-icon">${icon('monitor')}</div><div class="grow"><b>${esc(m.name)}</b>
+            <div class="small muted"><span class="dot ${m.online ? 'on' : ''}"></span> ${!m.has_key ? 'sleutel ingetrokken, koppel opnieuw' : m.online ? 'online' : `offline, gezien ${ago(m.last_seen_at)}`}</div></div>
+            ${ed ? `<button class="icon-btn" data-medit="${m.id}" title="Instellingen">${icon('gear')}</button>` : ''}</div>
+          <div class="small">Mag tonen: <b>${m.printer_id ? esc(m.shows || '?') : 'alle printers'}</b>${m.show_stock ? ' en de <b>spoelvoorraad</b>' : ''}</div>
+          <div class="small">${remoteLine(m)}</div>
+          <div class="tiny muted">firmware ${esc(m.firmware || '?')}${wifi(m.rssi)} · gekoppeld ${fmtDate(m.paired_at)}${m.paired_by ? ` door ${esc(m.paired_by)}` : ''}</div>
+        </div>`).join('') || `<div class="card empty">Nog geen monitor gekoppeld.${printers.length ? '' : '<br><br>Voeg eerst een printer toe, anders heeft de monitor niets om te tonen.'}</div>`}</div>
+      <h2>Hoe koppelen werkt</h2>
+      <div class="card stack small">
+        <ol style="margin:0;padding-left:18px;line-height:1.8">
+          <li>Klik op <b>Monitor koppelen</b>. Je krijgt een code die 15 minuten geldig is.</li>
+          <li>Open het IP-adres dat op de monitor staat en log in.</li>
+          <li>Kies daar <b>Bron → SpoolBunker</b> en vul het adres en de code in.</li>
+          <li>Klaar. In het menu verschijnt <b>Monitoren</b>: daar pas je pagina's, kleuren en printers aan zonder naar de monitor te gaan.</li>
+        </ol>
+        <div class="muted">De monitor hoeft niet in hetzelfde netwerk te staan. SpoolBunker moet dan wel via internet bereikbaar zijn op een https-adres. De monitor kan alleen de printerstatus lezen, en de spoelvoorraad als je dat toestaat.</div>
+      </div>`;
+    if (html === last) return;
+    last = view.innerHTML = html;
+    $('#madd', view)?.addEventListener('click', () => addSheet(d.public_url));
+    $$('[data-medit]', view).forEach((b) => (b.onclick = () => editSheet(d.monitors.find((m) => m.id === Number(b.dataset.medit)))));
+  };
+
+  function addSheet(publicUrl) {
+    const sh = sheet(`${head('Monitor koppelen', 'Geef hem een naam en kies wat hij laat zien')}
+      <form class="stack" id="mf">
+        <label class="field"><span>Naam</span><input type="text" name="name" placeholder="bv. Bureau op het werk" maxlength="120"></label>
+        ${pick(null)}
+        ${stock(true)}
+        <button class="btn grad block" style="min-height:50px">Maak koppelcode</button>
+      </form>`);
+    $('#mf', sh.body).onsubmit = async (e) => {
+      e.preventDefault();
+      const f = formData(e.target);
+      const r = await run(() => api('/monitors/invite', { body: { name: f.name || '', printer_id: f.printer_id || null, show_stock: f.show_stock } }));
+      const addr = r.public_url || (INGRESS ? '' : location.origin);
+      sh.body.innerHTML = `${head('Koppelcode', `Geldig voor ${r.minutes} minuten, werkt één keer`)}
+        <div class="stack">
+          <div class="code" id="mcode" style="font-size:30px;letter-spacing:.12em;text-align:center">${esc(r.code)}</div>
+          ${addr ? `<label class="field"><span>Adres van SpoolBunker</span><input type="text" readonly value="${esc(addr)}" onclick="this.select()"></label>` : ''}
+          ${!/^https:/.test(addr) ? `<div class="small warn-t">${addr ? 'Dit adres werkt alleen in dit netwerk.' : 'Er is nog geen internetadres bekend.'} Vul je https-adres in bij Vrienden → Jouw adres (URL) om een monitor ergens anders te gebruiken.</div>` : ''}
+          <div class="small muted">Vul het adres en de code in op de webpagina van de monitor, onder <b>Bron → SpoolBunker</b>.</div>
+          <div class="row" id="mwait"><span class="dot"></span><span class="grow">Wachten op de monitor…</span></div>
+        </div>`;
+      const timer = setInterval(async () => {
+        if (!document.body.contains(sh.body)) { clearInterval(timer); return; }
+        const s = await api(`/monitors/invite/${r.id}`).catch(() => null);
+        if (!s) return;
+        if (s.used) { clearInterval(timer); sh.close(); toast(`${s.name || 'Monitor'} gekoppeld`); draw(); refreshMetaNav(); }
+        else if (s.expired) { clearInterval(timer); $('#mwait', sh.body).innerHTML = '<span class="warn-t">De code is verlopen. Maak een nieuwe.</span>'; }
+      }, 2000);
+    };
+  }
+
+  function editSheet(m) {
+    const sh = sheet(`${head(esc(m.name), `Gekoppeld ${fmtDate(m.paired_at)}`)}
+      <form class="stack" id="mf">
+        <label class="field"><span>Naam</span><input type="text" name="name" value="${esc(m.name)}" required maxlength="120"></label>
+        ${pick(m.printer_id)}
+        ${stock(m.show_stock)}
+        <button class="btn primary block">Opslaan</button>
+      </form>
+      <button class="btn danger block" id="mdel" style="margin-top:14px">Ontkoppelen</button>`);
+    $('#mf', sh.body).onsubmit = async (e) => {
+      e.preventDefault();
+      const f = formData(e.target);
+      await run(() => api(`/monitors/${m.id}`, { method: 'PUT', body: { name: f.name, printer_id: f.printer_id || null, show_stock: f.show_stock } }), 'Opgeslagen');
+      sh.close(); draw();
+    };
+    $('#mdel', sh.body).onclick = async () => {
+      if (!(await confirmBox(`${m.name} ontkoppelen? De monitor krijgt dan geen gegevens meer.`))) return;
+      await run(() => api(`/monitors/${m.id}`, { method: 'DELETE' }), 'Ontkoppeld');
+      sh.close(); draw(); refreshMetaNav();
+    };
+  }
+
+  await draw();
+  every(5000, () => document.body.contains(view) && parseHash().route === 'instellingen' && draw().catch(() => {}));
+}
+
 // ================================================================== meer (mobiel)
 VIEWS.meer = async (view) => {
+  const noPrinters = state.meta && !state.meta.printer_count;
+  const pins = navPins();
+  const list = NAV.filter((n) => (!n.core || (!n.mob && !n.add)) && !n.hidden && n.r !== 'meer' && !n.bottom && (!n.role || can(n.role)) && featOn(n.f) && !(n.r === 'monitoren' && !state.meta?.monitor_count));
+  const canPin = !!state.me?.id;
   view.innerHTML = `<div class="card list">
-    ${NAV.filter((n) => ['inkoop', 'filamenten', 'locaties', 'vrienden', 'uitlenen', 'statistieken', 'telronde', 'kleur', 'weegschalen', 'meldingen', 'instellingen'].includes(n.r)).map((n) => `<a class="item click" href="#/${n.r}">${icon(n.i)}<span class="grow">${n.t}</span>${n.r === 'meldingen' && state.unread ? `<span class="badge err">${state.unread}</span>` : ''}<span class="muted">›</span></a>`).join('')}
+    ${list.map((n) => `<div class="item"><a class="row grow click" href="#/${n.r}" style="color:inherit;text-decoration:none">${icon(n.i)}<span class="grow">${n.t}</span></a>
+      ${canPin && !n.core ? `<button class="icon-btn sm pinbtn ${pins.includes(n.r) ? 'on' : ''}" data-pin="${n.r}" title="${pins.includes(n.r) ? 'Uit het menu halen' : 'Vast in het menu'}">${icon('pinstar')}</button>` : ''}</div>`).join('')}
+    <a class="item click" href="#/instellingen">${icon('gear')}<span class="grow">Instellingen</span><span class="muted">›</span></a>
     <a class="item click fbitem" href="#" data-feedback>${ICON_FB}<span class="grow">Hulp &amp; feedback</span><span class="muted">›</span></a>
     ${state.fb?.developer ? `<a class="item click" href="#/ontwikkelaar">${ICON_DEV}<span class="grow">Meldingen bekijken</span>${state.fb.dev_open ? `<span class="badge" style="background:var(--accent);color:#fff">${state.fb.dev_open}</span>` : ''}<span class="muted">›</span></a>
     <a class="item click" href="#" data-devhub>${ICON_HUB}<span class="grow">Ontwikkelaarshub</span>${ICON_EXT}</a>` : ''}
     <a class="item click" href="#" data-logout>${icon('logout')}<span class="grow">Uitloggen</span></a>
   </div>
+  ${canPin ? '<p class="small muted" style="margin:10px 4px">Tik op ☆ om iets vast in het menu (links op de computer) te zetten.</p>' : ''}
+  ${can('admin') ? '<p class="small muted" style="margin:4px">Functies die je niet gebruikt zet je uit bij <a href="#/instellingen?tab=algemeen&find=Functies">Instellingen → Algemeen → Functies</a>.</p>' : ''}
   <p class="small muted" style="margin:12px 4px">Ingelogd als ${esc(state.me.display_name || state.me.username)} · v${esc(state.meta.version)}</p>`;
   $('[data-logout]', view).onclick = (e) => { e.preventDefault(); logout(); };
   $('[data-feedback]', view).onclick = (e) => { e.preventDefault(); openFeedback(); };
   $('[data-devhub]', view)?.addEventListener('click', (e) => { e.preventDefault(); openDevhub(); });
+  $$('[data-pin]', view).forEach((b) => (b.onclick = async () => {
+    const r = b.dataset.pin, cur = navPins();
+    const next = cur.includes(r) ? cur.filter((x) => x !== r) : [...cur, r];
+    await api('/auth/me/view', { method: 'PUT', body: { key: 'nav_pins', value: next } });
+    state.me.prefs = { ...(state.me.prefs || {}), nav_pins: next };
+    b.classList.toggle('on', next.includes(r));
+    const { route, params } = parseHash(); drawNav(route, params);
+    toast(next.includes(r) ? 'Vast in het menu' : 'Uit het menu gehaald');
+  }));
 };
 
 // ================================================================== 2FA + pushmeldingen
@@ -3777,15 +4147,59 @@ async function pushBox(el) {
 // ================================================================== instellingen
 VIEWS.instellingen = async (view, params) => {
   const admin = can('admin');
-  const tabs = [['meldingen', 'Meldingen'], ['account', 'Account'], ...(admin ? [['algemeen', 'Algemeen'], ['ha', 'Home Assistant'], ['gebruikers', 'Gebruikers'], ['systeem', 'Systeem']] : []), ...(can('editor') ? [['categorieen', 'Categorieën'], ['fabrikanten', 'Fabrikanten'], ['prullenbak', 'Prullenbak']] : []), ...(admin ? [['licentie', 'Licentie'], ['printers', 'Printers'], ['labels', 'Labels'], ['backup', 'Back-up'], ['logboek', 'Logboek']] : [])];
+  const tabs = [['meldingen', 'Meldingen'], ['account', 'Account'], ...(admin ? [['algemeen', 'Algemeen'], ['ha', 'Home Assistant'], ['gebruikers', 'Gebruikers'], ['systeem', 'Systeem']] : []), ...(can('editor') ? [['categorieen', 'Categorieën'], ['fabrikanten', 'Fabrikanten'], ['prullenbak', 'Prullenbak']] : []), ...(admin ? [['licentie', 'Licentie'], ['printers', 'Printers'], ...(featOn('monitoren') ? [['monitoren', 'Monitoren']] : []), ['labels', 'Labels'], ['backup', 'Back-up'], ['logboek', 'Logboek']] : [])];
+  if (!featOn('labels')) tabs.splice(tabs.findIndex((t) => t[0] === 'labels'), tabs.some((t) => t[0] === 'labels') ? 1 : 0);
   const tab = tabs.find((t) => t[0] === params.get('tab'))?.[0] || 'meldingen';
   const back = params.get('back');
   const keep = back ? `&back=${encodeURIComponent(back)}` : '';
-  view.innerHTML = `<div class="tabs">${tabs.map(([k, t]) => `<a href="#/instellingen?tab=${k}${keep}" class="${k === tab ? 'on' : ''}">${t}</a>`).join('')}</div><div id="tab"></div>`;
+  view.innerHTML = `<div class="row" style="margin-bottom:10px"><div class="searchbox grow">${icon('search')}<input type="search" id="sset" placeholder="Zoek in instellingen, bijv. stroomprijs, back-up, push…" autocomplete="off"></div></div>
+    <div id="sres" class="hidden"></div><div id="sbody"><div class="tabs">${tabs.map(([k, t]) => `<a href="#/instellingen?tab=${k}${keep}" class="${k === tab ? 'on' : ''}">${t}</a>`).join('')}</div><div id="tab"></div></div>`;
   await SETTINGS_TABS[tab]($('#tab'));
+  const find = params.get('find');
+  if (find) setTimeout(() => highlightSetting($('#tab'), find), 150);
+  // zoeken: alle tabbladen één keer onzichtbaar opbouwen en de kopjes/velden doorzoeken
+  let index = null, building = null;
+  const build = async () => {
+    const tmp = document.createElement('div');
+    tmp.style.cssText = 'position:absolute;left:-9999px;top:0;width:800px;visibility:hidden';
+    document.body.append(tmp);
+    const out = [];
+    for (const [k, t] of tabs) {
+      const box = document.createElement('div'); tmp.append(box);
+      try { await SETTINGS_TABS[k](box); } catch { continue; }
+      $$('summary, h2, .field > span:first-child, label.switch b, .switch .grow > b, label.row', box).forEach((n) => {
+        const txt = n.textContent.replace(/\s+/g, ' ').trim();
+        if (txt && txt.length < 140) out.push({ tab: k, tabName: t, text: txt });
+      });
+    }
+    tmp.remove();
+    return out.filter((x, i, a) => a.findIndex((y) => y.tab === x.tab && y.text === x.text) === i);
+  };
+  let tmr;
+  $('#sset').addEventListener('input', () => {
+    clearTimeout(tmr);
+    tmr = setTimeout(async () => {
+      const q = $('#sset').value.trim().toLowerCase();
+      $('#sres').classList.toggle('hidden', q.length < 2); $('#sbody').classList.toggle('hidden', q.length >= 2);
+      if (q.length < 2) return;
+      if (!index) { $('#sres').innerHTML = '<div class="card empty">Zoeken…</div>'; index = await (building ||= build()); }
+      const hits = index.filter((x) => x.text.toLowerCase().includes(q) || x.tabName.toLowerCase().includes(q)).slice(0, 30);
+      $('#sres').innerHTML = hits.length ? `<div class="card list pad0">${hits.map((h) => `<a class="item click" href="#/instellingen?tab=${h.tab}&find=${encodeURIComponent(h.text)}"><div class="grow">${esc(h.text)}<div class="small muted">${esc(h.tabName)}</div></div><span class="muted">›</span></a>`).join('')}</div>`
+        : '<div class="card empty">Niets gevonden</div>';
+    }, 200);
+  });
 };
+function highlightSetting(root, text) {
+  const n = $$('summary, h2, .field > span:first-child, label.switch b, .switch .grow > b, label.row', root).find((x) => x.textContent.replace(/\s+/g, ' ').trim() === text);
+  if (!n) return;
+  const det = n.closest('details'); if (det) det.open = true;
+  const box = n.closest('.field, .switch, details, .card, label') || n;
+  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  box.classList.add('finding'); setTimeout(() => box.classList.remove('finding'), 2200);
+}
 
 const SETTINGS_TABS = {
+  monitoren: (el) => monitorAdmin(el),
   async licentie(el) {
     const st = await api('/license');
     const row = (k, v) => (v ? `<div class="item"><span class="grow muted">${k}</span><span>${v}</span></div>` : '');
@@ -3947,7 +4361,12 @@ const SETTINGS_TABS = {
     await loadRefs();
     const { settings: s } = await api('/settings');
     const scales = await api('/scales');
-    el.innerHTML = `<form class="stack" id="f">
+    const off = s.features_off || [];
+    el.innerHTML = `<details class="section" open id="featbox"><summary>${icon('check')} Functies</summary><div class="stack">
+        <div class="small muted">Zet uit wat je niet gebruikt: het verdwijnt uit het menu en de schermen. Je gegevens blijven bewaard; aanzetten kan altijd weer.</div>
+        <div class="card list pad0">${FEATURES.map(([k, t, d]) => `<label class="switch"><div class="grow"><b>${t}</b><div class="small muted">${d}</div></div><input type="checkbox" data-feat="${k}" ${off.includes(k) ? '' : 'checked'}></label>`).join('')}</div>
+      </div></details>
+      <form class="stack" id="f" style="margin-top:12px">
       <details class="section" open><summary>${icon('euro')} Prijzen</summary><div class="stack">
         <div class="two">
           <label class="field"><span>BTW-percentage</span><input type="number" step="0.1" name="vat_rate" value="${s.vat_rate}"></label>
@@ -3976,6 +4395,9 @@ const SETTINGS_TABS = {
         <div class="two"><label class="field"><span>Waarschuwen als filament op is binnen (dagen)</span><input type="number" min="1" max="365" name="forecast_days" value="${s.forecast_days ?? 14}"></label>
         <label class="field"><span>Stroomprijs (€ per kWh, incl. BTW)</span><input type="number" step="0.01" min="0" name="energy_price_kwh" value="${s.energy_price_kwh ?? 0.30}"></label></div>
         <label class="row"><input type="checkbox" name="forecast_auto_order" ${s.forecast_auto_order ? 'checked' : ''}> Filament dat binnen die tijd op is automatisch op de bestellijst zetten</label>
+        <label class="field"><span>Restje: rol met minder dan (gram)</span><input type="number" min="10" max="2000" name="leftover_g" value="${s.leftover_g ?? 250}"></label>
+        <div class="row wrap"><label class="row grow"><input type="checkbox" name="monthly_report" ${s.monthly_report !== false ? 'checked' : ''}> Maandoverzicht op de 1e van de maand (als melding en push)</label>
+          <button type="button" class="btn sm" id="mrprev">Voorbeeld</button></div>
         <span class="hint">De voorspelling gebruikt je verbruik van de afgelopen 60 dagen. Kosten per print = gebruikte gram × kostprijs van de rol + printtijd × vermogen van de printer × stroomprijs.</span>
       </div></details>
       <details class="section" open><summary>${icon('cart')} Inkoop en prijsalarm</summary><div class="stack">
@@ -4010,6 +4432,18 @@ const SETTINGS_TABS = {
       d.prices_include_vat = d.prices_include_vat === '1';
       await run(() => api('/settings', { method: 'PUT', body: d }), 'Opgeslagen');
       state.meta = await api('/meta');
+    };
+    $$('[data-feat]', el).forEach((c) => (c.onchange = async () => {
+      const offNow = $$('[data-feat]', el).filter((x) => !x.checked).map((x) => x.dataset.feat);
+      await run(() => api('/settings', { method: 'PUT', body: { features_off: offNow } }), c.checked ? 'Aangezet' : 'Uitgezet');
+      state.meta = await api('/meta');
+      const { route, params } = parseHash(); drawNav(route, params);
+    }));
+    $('#mrprev', el).onclick = async () => {
+      const r = await api('/report/month');
+      const sh = sheet(`${head(`Maandoverzicht ${esc(r.month)}`, 'Zo ziet de melding op de 1e van de maand eruit')}<div class="card" style="white-space:pre-wrap">${esc(r.text)}</div>
+        <button class="btn block" id="mrsend" style="margin-top:12px">Nu als melding versturen</button>`);
+      $('#mrsend', sh.body).onclick = async () => { await run(() => api('/report/month/send', { body: {} }), 'Verstuurd'); sh.close(); };
     };
   },
 
@@ -4060,12 +4494,13 @@ const SETTINGS_TABS = {
   async gebruikers(el) {
     const [users, tokens] = await Promise.all([api('/users'), api('/tokens')]);
     const roles = { viewer: 'Kijker', editor: 'Bewerker', admin: 'Beheerder' };
+    const tokenRole = (r) => roles[r] || 'Monitor';
     el.innerHTML = `
       <h2 style="margin-top:0">Gebruikers</h2>
       <div class="card list">${users.map((u) => `<div class="item"><div class="grow"><b>${esc(u.display_name || u.username)}</b><div class="small muted">${esc(u.username)} · ${roles[u.role]}${u.active ? '' : ' · uitgeschakeld'}</div></div><button class="btn sm ghost" data-uid="${u.id}">Wijzig</button></div>`).join('')}
         <div class="item"><button class="btn sm soft" id="newu">${icon('plus')} Gebruiker</button></div></div>
       <h2>API-tokens <span style="text-transform:none;letter-spacing:0">(Home Assistant, ESP, scripts)</span></h2>
-      <div class="card list">${tokens.map((t) => `<div class="item"><div class="grow"><b>${esc(t.name)}</b><div class="small muted">${esc(t.prefix)}… · ${roles[t.role]} · gebruikt ${ago(t.last_used_at) || 'nooit'}</div></div><button class="btn sm danger" data-tdel="${t.id}">Intrekken</button></div>`).join('')}
+      <div class="card list">${tokens.map((t) => `<div class="item"><div class="grow"><b>${esc(t.name)}</b><div class="small muted">${esc(t.prefix)}… · ${tokenRole(t.role)} · gebruikt ${ago(t.last_used_at) || 'nooit'}</div></div><button class="btn sm danger" data-tdel="${t.id}">Intrekken</button></div>`).join('')}
         <div class="item"><button class="btn sm soft" id="newt">${icon('plus')} Token</button></div></div>`;
     const roleSelect = (cur) => `<label class="field"><span>Rol</span><select name="role">${Object.entries(roles).map(([k, t]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
     const editU = (u = { active: true, role: 'editor' }) => {
@@ -4119,7 +4554,7 @@ const SETTINGS_TABS = {
       <div class="card list">
         <div class="item"><span class="grow muted">App</span><b>SpoolBunker</b></div>
         <div class="item"><span class="grow muted">Ontwikkelaar</span><b>Eugene Strijdonck</b></div>
-        <div class="item"><span class="grow muted">Versie</span><b>${esc(info.version)}</b></div>
+        <div class="item"><span class="grow muted">Versie</span><b>${esc(info.version)}</b><a href="#" class="small" id="wnnow" style="margin-left:10px">Wat is er nieuw</a></div>
         <div class="item"><span class="grow muted">Installatie</span>${esc({ lxc: 'Proxmox LXC / Debian', docker: 'Docker-container', homeassistant: 'Home Assistant-app' }[info.install_mode] || info.install_mode)}</div>
         <div class="item"><span class="grow muted">Database</span>${nf(info.db_size_mb, 2)} MB</div>
         <div class="item"><span class="grow muted">Actief sinds</span>${up(info.uptime_s)}</div>
@@ -4159,6 +4594,7 @@ const SETTINGS_TABS = {
       const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
       a.click(); URL.revokeObjectURL(a.href);
     };
+    $('#wnnow', el).onclick = (e) => { e.preventDefault(); whatsNew(true); };
     $('#bk', el).onclick = async () => {
       const res = await fetch('api/system/backup', { headers: { Authorization: `Bearer ${state.token}` } });
       if (!res.ok) return toast('Back-up mislukt', true);

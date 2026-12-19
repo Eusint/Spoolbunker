@@ -1,5 +1,52 @@
 # Wijzigingen
 
+## 3.15.0
+
+**Monitor aanpassen vanuit SpoolBunker**
+- Is er een monitor gekoppeld, dan staat **Monitoren** in het menu (net als Printers). Daar pas je per monitor de printers, pagina's, kleuren, sensoren, naam, tijdzone en draaiing aan, met hetzelfde voorbeeld als op de monitor zelf. Herstarten kan ook.
+- De monitor haalt de wijzigingen zelf op, ook vanuit een ander netwerk. Je ziet of hij ze al heeft overgenomen.
+- Veilig: de monitor neemt alleen instellingen over van het SpoolBunker-adres waarmee hij gekoppeld is, met zijn eigen sleutel, met dezelfde licentie als bij het koppelen, en ondertekend met een geheime sleutel die alleen deze monitor en SpoolBunker kennen. Wifi, het wachtwoord van de monitor en Home Assistant zijn nooit op afstand te wijzigen.
+- Nodig: monitorfirmware 2.1 of nieuwer, en de monitor één keer opnieuw koppelen. Op de monitor zelf kun je het uitzetten (Bronnen > SpoolBunker).
+- Koppelen staat nu bij **Instellingen > Monitoren**.
+
+**Alles gelijk**
+- De Proxmox/Docker-versie en de Home Assistant-versie hebben weer precies dezelfde functies: monitoren (uit 3.14) en projecten, restjes, snelknop, startgids, maandoverzicht en het rustiger menu (uit 3.13).
+
+## 3.14.0
+
+**SpoolBunker Monitor**
+- Koppel een rond printerschermpje (ESP32-C3 met GC9A01-display). Het toont status, voortgang, eindtijd, temperaturen, lagen, het gebruikte filament en hoeveel er nog op de rol zit.
+- De monitor hoeft **niet in hetzelfde netwerk** te staan: hij maakt zelf verbinding met het internetadres van je SpoolBunker. Er hoeft thuis niets open bij de monitor.
+- Koppelen gaat met een eenmalige code (15 minuten geldig). Elke monitor krijgt een eigen sleutel waarmee hij alleen de printerstatus kan lezen, niet je voorraad of instellingen. Ontkoppelen trekt die sleutel direct in.
+- Een monitor kan alle printers om de beurt tonen, of een vaste printer.
+- De monitor kan de spoelvoorraad voorbij laten komen. Dat zet je per monitor aan (*Mag ook de spoelvoorraad tonen*).
+
+## 3.13.0
+
+**Rustiger menu**
+- Het menu toont nu alleen de belangrijkste onderdelen. Zelf vastpinnen (☆) wat je vaak gebruikt; de rest staat onder *Meer*.
+- Nieuwe snelknop (⚡ / *Snel* onderin): scannen, verbruik afboeken, rol wegen, rol of artikel toevoegen en *Past dit nog?* in één tik.
+
+**Instellingen**
+- Zoekveld bovenaan Instellingen: typ bijvoorbeeld "stroom" of "push" en spring direct naar de juiste instelling.
+- *Functies*: zet onderdelen die je niet gebruikt uit (bijv. uitlenen, inkoop, labels, droogboxen). Ze verdwijnen dan uit menu en overzicht.
+
+**Startgids**
+- Nieuwe gebruikers zien op het overzicht een korte checklist: locaties, printer, eerste rol, meldingen en vrienden. Vinkt zichzelf af.
+
+**Projecten**
+- Groepeer prints in een project (bijv. "Cosplay helm") en zie totaal gram, printtijd en kosten, en welke rollen gebruikt zijn.
+- Kies bij een printer een actief project: nieuwe prints komen er automatisch bij. Losse prints kun je in de printgeschiedenis aan een project koppelen.
+
+**Restjes en "Past dit nog?"**
+- Overzicht van bijna lege rollen. Vul in hoeveel gram een print nodig heeft en zie welke rollen genoeg hebben, de kleinste eerst, zodat restjes opgaan.
+
+**Maandoverzicht**
+- Op de 1e van de maand een melding met je verbruik, aantal prints, kosten, wat binnenkort op is en wat uitgeleend is. Uit te zetten bij Instellingen → Algemeen.
+
+**Wat is er nieuw**
+- Na een update zie je één keer wat er veranderd is. Later teruglezen: Instellingen → Systeem → *Wat is er nieuw*.
+
 ## 3.12.0
 
 **Voorraad bij vrienden**

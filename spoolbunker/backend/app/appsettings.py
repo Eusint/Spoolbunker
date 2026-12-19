@@ -19,6 +19,7 @@ NOTIFY_TYPES = {
     "system": "Systeem en updates",
     "drybox": "Droogbox te vochtig",
     "announcement": "Aankondigingen van SpoolBunker",
+    "report": "Maandoverzicht",
     "friend_request": "Spoedverzoek of bericht van een vriend",
     "feedback": "Hulp & feedback (antwoorden van ontwikkelaars)",
     "price_alert": "Prijsalarm (aanbieding in de webshop)",
@@ -58,6 +59,9 @@ DEFAULTS = {
     # automatische back-up (SMB, bv. Synology)
     "backup_enabled": False,
     "error_reports": True,            # fouten anoniem naar de ontwikkelaars sturen
+    "features_off": [],               # functies die uit staan (menu en schermen rustiger)
+    "leftover_g": 250,                # rollen met minder dan zoveel gram tellen als restje
+    "monthly_report": True,           # op de 1e van de maand een overzicht als melding
     "energy_price_kwh": 0.30,         # stroomprijs voor kosten per print (incl. BTW)
     "forecast_days": 14,              # waarschuwen als een filament binnen zoveel dagen op is
     "forecast_auto_order": False,     # dan ook automatisch op de bestellijst

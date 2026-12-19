@@ -1,6 +1,0 @@
-{
-  "_info": "Ingebouwde barcodes (EAN op de doos). Wordt aangevuld bij nieuwe versies.",
-  "6975337031178": {"manufacturer": "Bambu Lab", "material": "PLA Basic", "color_name": "Zwart", "color_hex": "#000000",
-                    "article_number": "10101", "net_weight": 1000, "spool_kind": "refill",
-                    "sku": "A00-K0-1.75-1000-SPLFREE"}
-}

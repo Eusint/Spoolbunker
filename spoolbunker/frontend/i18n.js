@@ -4,6 +4,30 @@ export const LANGS = { nl: 'Nederlands', en: 'English', de: 'Deutsch', pl: 'Pols
 const LOCALES = { nl: 'nl-NL', en: 'en-GB', de: 'de-DE', pl: 'pl-PL' };
 const DICT = {
  "en": {
+  "Projecten": "Projects",
+  "Restjes": "Leftovers",
+  "Snel": "Quick",
+  "Snelle acties": "Quick actions",
+  "Past dit nog?": "Will it fit?",
+  "Wat is er nieuw": "What's new",
+  "Functies": "Features",
+  "Startgids": "Getting started",
+  "Instellingen doorzoeken…": "Search settings…",
+  "Project": "Project",
+  "Nieuw project": "New project",
+  "Maandoverzicht": "Monthly summary",
+  "Rol wegen": "Weigh spool",
+  "Rol toevoegen": "Add spool",
+  "Artikel toevoegen": "Add item",
+  "Scannen": "Scan",
+  "Top, verder": "Great, continue",
+  "Gebruikte rollen": "Spools used",
+  "Prints": "Prints",
+  "Klaar": "Done",
+  "Monitoren": "Monitors",
+  "Monitor koppelen": "Pair monitor",
+  "Maak koppelcode": "Create pairing code",
+  "Alle printers (kies op de monitor zelf)": "All printers (choose on the monitor itself)",
   "Bij vrienden": "Friends' stock",
   "Binnenkort op": "Running out soon",
   "Droogboxen": "Dry boxes",
@@ -270,6 +294,30 @@ const DICT = {
   "Nieuwe versie beschikbaar": "New version available"
  },
  "de": {
+  "Projecten": "Projekte",
+  "Restjes": "Reste",
+  "Snel": "Schnell",
+  "Snelle acties": "Schnellaktionen",
+  "Past dit nog?": "Reicht das noch?",
+  "Wat is er nieuw": "Was ist neu",
+  "Functies": "Funktionen",
+  "Startgids": "Erste Schritte",
+  "Instellingen doorzoeken…": "Einstellungen durchsuchen…",
+  "Project": "Projekt",
+  "Nieuw project": "Neues Projekt",
+  "Maandoverzicht": "Monatsübersicht",
+  "Rol wegen": "Spule wiegen",
+  "Rol toevoegen": "Spule hinzufügen",
+  "Artikel toevoegen": "Artikel hinzufügen",
+  "Scannen": "Scannen",
+  "Top, verder": "Super, weiter",
+  "Gebruikte rollen": "Verwendete Spulen",
+  "Prints": "Drucke",
+  "Klaar": "Fertig",
+  "Monitoren": "Monitore",
+  "Monitor koppelen": "Monitor koppeln",
+  "Maak koppelcode": "Kopplungscode erstellen",
+  "Alle printers (kies op de monitor zelf)": "Alle Drucker (am Monitor auswählen)",
   "Bij vrienden": "Bei Freunden",
   "Binnenkort op": "Bald leer",
   "Droogboxen": "Trockenboxen",
@@ -536,6 +584,30 @@ const DICT = {
   "Nieuwe versie beschikbaar": "Neue Version verfügbar"
  },
  "pl": {
+  "Projecten": "Projekty",
+  "Restjes": "Resztki",
+  "Snel": "Szybko",
+  "Snelle acties": "Szybkie akcje",
+  "Past dit nog?": "Czy wystarczy?",
+  "Wat is er nieuw": "Co nowego",
+  "Functies": "Funkcje",
+  "Startgids": "Pierwsze kroki",
+  "Instellingen doorzoeken…": "Szukaj w ustawieniach…",
+  "Project": "Projekt",
+  "Nieuw project": "Nowy projekt",
+  "Maandoverzicht": "Podsumowanie miesiąca",
+  "Rol wegen": "Zważ szpulę",
+  "Rol toevoegen": "Dodaj szpulę",
+  "Artikel toevoegen": "Dodaj artykuł",
+  "Scannen": "Skanuj",
+  "Top, verder": "Super, dalej",
+  "Gebruikte rollen": "Użyte szpule",
+  "Prints": "Wydruki",
+  "Klaar": "Gotowe",
+  "Monitoren": "Monitory",
+  "Monitor koppelen": "Sparuj monitor",
+  "Maak koppelcode": "Utwórz kod parowania",
+  "Alle printers (kies op de monitor zelf)": "Wszystkie drukarki (wybierz na monitorze)",
   "Bij vrienden": "U znajomych",
   "Binnenkort op": "Wkrótce się skończy",
   "Droogboxen": "Suszarki",
@@ -855,7 +927,7 @@ function tr(text) {
 export function translateDom(root) {
   if (LANG === 'nl' || !root) return;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode: (n) => (n.parentElement && /^(SCRIPT|STYLE|TEXTAREA|CODE|PRE)$/.test(n.parentElement.tagName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    acceptNode: (n) => (n.parentElement && (/^(SCRIPT|STYLE|TEXTAREA|CODE|PRE)$/.test(n.parentElement.tagName) || n.parentElement.closest('[translate="no"]')) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
   });
   const nodes = [];
   while (walker.nextNode()) nodes.push(walker.currentNode);
@@ -880,9 +952,9 @@ export function startAutoTranslate() {
     for (const m of muts) {
       m.addedNodes.forEach((n) => {
         if (n.nodeType === 1) translateDom(n);
-        else if (n.nodeType === 3) { const r = tr(n.nodeValue); if (r !== null) n.nodeValue = r; }
+        else if (n.nodeType === 3 && !n.parentElement?.closest('[translate="no"]')) { const r = tr(n.nodeValue); if (r !== null) n.nodeValue = r; }
       });
-      if (m.type === 'characterData' && m.target.nodeType === 3) { const r = tr(m.target.nodeValue); if (r !== null) m.target.nodeValue = r; }
+      if (m.type === 'characterData' && m.target.nodeType === 3 && !m.target.parentElement?.closest('[translate="no"]')) { const r = tr(m.target.nodeValue); if (r !== null) m.target.nodeValue = r; }
     }
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
   });

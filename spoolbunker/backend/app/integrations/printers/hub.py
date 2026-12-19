@@ -146,8 +146,9 @@ class PrinterHub:
         prog, rest = summary.get("progress"), summary.get("remaining_min")
         if prog and rest and 0 < prog < 100:   # al bezig: begintijd schatten
             start -= timedelta(minutes=rest * prog / (100 - prog))
+        pr = db.get(Printer, pid)
         j = PrintJob(printer_id=pid, file=(summary.get("file") or "")[:255] or None, started_at=start,
-                     total_layers=summary.get("total_layers") or None)
+                     total_layers=summary.get("total_layers") or None, project_id=pr.project_id if pr else None)
         db.add(j)
         db.commit()
         return j

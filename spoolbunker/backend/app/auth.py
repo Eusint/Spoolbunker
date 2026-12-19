@@ -162,6 +162,8 @@ def _principal(request: Request, db: Session) -> Principal:
         t = db.scalar(select(ApiToken).where(ApiToken.token_hash == h))
         if not t:
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Ongeldig API-token")
+        if t.role == "monitor":   # sleutel van een SpoolBunker Monitor: alleen geldig op /api/monitor/v1
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Deze sleutel is alleen voor een monitor")
         t.last_used_at = utcnow()
         db.commit()
         return Principal(name=f"token:{t.name}", role=t.role, is_token=True, token_id=t.id)

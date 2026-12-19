@@ -148,7 +148,7 @@ def summarize(state: dict) -> dict:
         "nozzle_temp": state.get("nozzle_temper"), "nozzle_target": state.get("nozzle_target_temper"),
         "bed_temp": state.get("bed_temper"), "bed_target": state.get("bed_target_temper"),
         "chamber_temp": state.get("chamber_temper"), "active_slot": active_slot(state),
-        "print_error": state.get("print_error") or 0, "wifi_signal": state.get("wifi_signal"),
+        "print_error": state.get("print_error") or 0, "stage": state.get("stg_cur"), "wifi_signal": state.get("wifi_signal"),
     }
 
 

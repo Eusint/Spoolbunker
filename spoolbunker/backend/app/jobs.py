@@ -64,6 +64,10 @@ def tick() -> None:
     if appsettings.get("backup_enabled") and _due_daily("backup", appsettings.get("backup_time")):
         from . import backup
         backup.run("automatisch")
+    if datetime.now().day == 1 and appsettings.get("monthly_report") and _due_daily("monthly_report", "09:10"):
+        from . import report
+        with SessionLocal() as db:
+            report.send(db)
     if _due_daily("forecast", "07:20"):
         from . import forecast
         with SessionLocal() as db:

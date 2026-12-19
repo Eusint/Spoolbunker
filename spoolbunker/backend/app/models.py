@@ -240,6 +240,47 @@ class ScaleCommand(Base):
     result: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
 
+class Monitor(Base):
+    """SpoolBunker Monitor: rond schermpje (ESP32-C3) dat de status van een printer toont.
+    Belt zelf naar buiten, en werkt dus ook vanuit een ander netwerk."""
+    __tablename__ = "monitors"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    device_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(120), default="")
+    token_id: Mapped[int | None] = mapped_column(ForeignKey("api_tokens.id", ondelete="SET NULL"), nullable=True)
+    printer_id: Mapped[int | None] = mapped_column(ForeignKey("printers.id", ondelete="SET NULL"), nullable=True)  # leeg = alle printers
+    show_stock: Mapped[bool] = mapped_column(Boolean, default=False)   # mag de monitor de spoelvoorraad tonen?
+    firmware: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    rssi: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    paired_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    paired_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # beheer op afstand (firmware 2.1+): eigen geheime sleutel per monitor, bij het koppelen aangemaakt
+    secret: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    license_id: Mapped[str | None] = mapped_column(String(64), nullable=True)   # licentie waarmee gekoppeld is
+    remote_ok: Mapped[bool | None] = mapped_column(Boolean, nullable=True)     # staat beheer op afstand aan op de monitor zelf?
+    cfg_rev: Mapped[int | None] = mapped_column(Integer, nullable=True)        # versie van de gewenste instellingen
+    cfg_applied: Mapped[int | None] = mapped_column(Integer, nullable=True)    # versie die de monitor heeft overgenomen
+    desired: Mapped[str | None] = mapped_column(Text, nullable=True)           # JSON: name, tz, rot, layout, cmd
+    reported: Mapped[str | None] = mapped_column(Text, nullable=True)          # JSON: wat de monitor zelf meldt
+    reported_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class MonitorInvite(Base):
+    """Eenmalige koppelcode voor een monitor (alleen de hash wordt bewaard)."""
+    __tablename__ = "monitor_invites"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(120), default="")
+    printer_id: Mapped[int | None] = mapped_column(ForeignKey("printers.id", ondelete="CASCADE"), nullable=True)
+    show_stock: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    monitor_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
 class Printer(Base):
     __tablename__ = "printers"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -259,7 +300,20 @@ class Printer(Base):
     print_seconds: Mapped[float] = mapped_column(Float, default=0)
     base_print_hours: Mapped[float] = mapped_column(Float, default=0)
     power_w: Mapped[float | None] = mapped_column(Float, nullable=True)   # gemiddeld verbruik tijdens printen (W)
+    project_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # nieuwe prints automatisch bij dit project
     stats_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Project(Base):
+    """Een verzameling prints, bijvoorbeeld "Cosplay helm": totale grammen, kosten en printuren."""
+    __tablename__ = "projects"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    color: Mapped[str | None] = mapped_column(String(9), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="actief")      # actief | klaar
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class PrintJob(Base):
@@ -278,6 +332,7 @@ class PrintJob(Base):
     usage: Mapped[str | None] = mapped_column(Text, nullable=True, default="[]")  # [{spool_id, grams, cost}] per gebruikte rol
     cost_filament: Mapped[float | None] = mapped_column(Float, nullable=True)
     cost_energy: Mapped[float | None] = mapped_column(Float, nullable=True)
+    project_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
 
 
 class PrinterTray(Base):

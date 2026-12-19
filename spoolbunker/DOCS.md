@@ -13,6 +13,13 @@ Poort **8000** staat open: `http://<ip-van-home-assistant>:8000`.
 Daar log je in met gebruikersnaam en wachtwoord. Een wachtwoord stel je in via Instellingen > Account
 (in de app via de zijbalk). De weegschaal koppel je met `http://<ip-van-home-assistant>:8000`.
 
+## Monitor (rond printerschermpje)
+Bij **Instellingen > Monitoren** koppel je een SpoolBunker Monitor met een eenmalige code. De monitor mag in een ander
+netwerk staan: hij belt zelf naar het https-adres van je SpoolBunker (poort 8000 achter bijvoorbeeld Nginx
+Proxy Manager). Hij kan alleen de printerstatus lezen, en de spoelvoorraad als je dat per
+monitor toestaat. Met firmware 2.1 of nieuwer pas je de monitor daarna aan onder **Monitoren** in het menu,
+zonder naar de monitor zelf te gaan.
+
 ## MQTT
 Is de Mosquitto-app geïnstalleerd, dan wordt MQTT automatisch ingesteld. De sensoren en het
 gebeurtenis-entiteit verschijnen vanzelf in Home Assistant.

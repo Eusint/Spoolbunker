@@ -14,7 +14,7 @@ from .config import settings
 from .db import SessionLocal
 from .integrations.printers.manager import manager
 from .models import Location, Manufacturer, User
-from .routers import (devhub, feedback, licensing, catalog, crew, devices, friends, inventory, safety, shop, notifications, printers, scale_api, spoolman_compat, spools,
+from .routers import (devhub, projects, feedback, licensing, catalog, crew, devices, friends, inventory, monitors, safety, shop, notifications, printers, scale_api, spoolman_compat, spools,
                       system, users)
 from .version import __version__
 
@@ -115,9 +115,9 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="SpoolBunker", version=__version__, lifespan=lifespan,
               docs_url="/api/docs", openapi_url="/api/openapi.json")
 
-for r in (devhub.router, feedback.router, licensing.router, users.router, catalog.router, spools.router, devices.router, printers.router,
+for r in (devhub.router, projects.router, feedback.router, licensing.router, users.router, catalog.router, spools.router, devices.router, printers.router,
           notifications.router, system.router, scale_api.router, spoolman_compat.router, inventory.router,
-          friends.router, safety.router, shop.router, crew.router):
+          friends.router, monitors.router, safety.router, shop.router, crew.router):
     app.include_router(r)
 
 
@@ -155,6 +155,35 @@ async def usage(request: Request, _p: Principal = Depends(get_principal)):
     from . import hub
     hub.add_views((d or {}).get("views") or {})
     return {"ok": True}
+
+
+@app.get("/api/whatsnew")
+def whatsnew(since: str = "", _p: Principal = Depends(get_principal)):
+    """'Wat is er nieuw' na een update: releasenotities van de centrale server, anders het meegeleverde CHANGELOG."""
+    import re
+    from pathlib import Path
+    from . import hub
+
+    def vt(v: str):
+        return tuple(int(x) if x.isdigit() else 0 for x in re.split(r"[.\-]", v or "0"))
+    out, src = [], "changelog"
+    try:
+        rel = hub.call("GET", f"/v1/releases?since={since}&to={__version__}", timeout=6)
+        if isinstance(rel, list) and rel:
+            out, src = rel, "hub"
+    except Exception:  # noqa: BLE001 - offline of geen licentie: val terug op het CHANGELOG
+        pass
+    if not out:
+        for f in (Path(__file__).parent / "data" / "CHANGELOG.md", Path(__file__).resolve().parents[2] / "CHANGELOG.md"):
+            if f.exists():
+                parts = re.split(r"^## +(\S+)\s*$", f.read_text(encoding="utf-8"), flags=re.M)
+                for i in range(1, len(parts) - 1, 2):
+                    v = parts[i]
+                    if (not since or vt(v) > vt(since)) and vt(v) <= vt(__version__):
+                        out.append({"version": v, "title": "", "notes": parts[i + 1].strip(), "released_at": None})
+                break
+    out.sort(key=lambda r: vt(r["version"]), reverse=True)
+    return {"version": __version__, "source": src, "releases": out[:5]}
 
 
 @app.get("/api/announcements")
@@ -198,7 +227,7 @@ async def license_gate(request, call_next):
 async def no_cache_shell(request, call_next):
     resp = await call_next(request)
     if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.url.path.startswith("/api/") \
-            and not request.url.path.startswith(("/api/scale/", "/api/federation/", "/api/v1/", "/api/auth/")):
+            and not request.url.path.startswith(("/api/scale/", "/api/monitor/", "/api/federation/", "/api/v1/", "/api/auth/")):
         p = getattr(request.state, "principal", None)
         if p is not None and resp.status_code < 400:
             from . import audit
