@@ -367,6 +367,8 @@ def find_or_create_filament(db: Session, data: dict) -> Filament:
         if not f:
             raise ValueError("Filament niet gevonden")
         return f
+    from . import bambu_colors
+    bambu_colors.fill(data)   # alleen een Bambu-kleurcode ingevuld? Dan kleur, naam en materiaal daaruit
     if not data.get("manufacturer") or not data.get("material") or not data.get("color_name"):
         raise ValueError("Merk, materiaal en kleur zijn verplicht")
     m = get_or_create_manufacturer(db, data["manufacturer"], data.get("empty_spool_weight"))

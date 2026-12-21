@@ -454,3 +454,6 @@ pre.log { font-family: ui-monospace, Menlo, monospace; font-size: 12px; backgrou
 .wn-h { display: block; margin: 10px 0 2px; }
 .moned { display: block; width: 100%; height: calc(100vh - 200px); min-height: 680px; border: 0; border-radius: 14px; background: transparent; }
 @media (max-width: 760px) { .moned { height: calc(100vh - 230px); min-height: 560px; } }
+.hwready { display: flex; gap: 12px; align-items: center; padding: 18px; border: 2px dashed var(--accent); }
+.hwready svg { width: 30px; height: 30px; color: var(--accent); flex: none; }
+#hwtoggle { color: var(--accent); }

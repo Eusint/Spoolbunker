@@ -242,6 +242,12 @@ def lookup(code: str, _: Principal = Depends(viewer), db: Session = Depends(get_
         r["last"] = bc.last_spool_info(db, r["filament_id"])
     elif r["type"] == "unknown":
         r = bc.suggest(db, r.get("code") or code.strip())
+        if r.get("type") == "unknown" and len(code.strip()) <= 40:
+            from .. import bambu_colors   # een Bambu-kleurcode (of tekst met zo'n code)
+            info = bambu_colors.lookup(code)
+            if info:
+                r = {"type": "suggestion", "code": code.strip(), "source": "Bambu Lab-kleurcode",
+                     "product": {**info, "article_number": info["code"], "net_weight": 1000}}
     return r
 
 

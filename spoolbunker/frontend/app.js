@@ -518,6 +518,7 @@ const every = (ms, fn) => state.timers.push(setInterval(() => { if (!$('.backdro
 async function render() {
   state.timers.forEach(clearInterval);
   state.timers = [];
+  pageScan = null;
   if (parseHash().route === 'koppel') return viewKoppel(parseHash().params);
   if (!state.token) return viewLogin();
   if (!state.me) {
@@ -731,6 +732,87 @@ function askTwoFactor(ticket) {
   });
 }
 
+// ================================================================== barcodescanner (Bluetooth/USB)
+// Een losse scanner (bv. Datalogic) werkt als toetsenbord: hij "typt" de code heel snel en drukt op Enter.
+// Zo'n snelle reeks herkennen we overal in de app. De code gaat naar het scanvenster dat openstaat, anders naar de
+// pagina (bv. Rol toevoegen), anders openen we wat het is (rol, artikel of doos).
+let scanRoute = null;   // open scanvenster
+let pageScan = null;    // pagina die zelf scans afhandelt
+const hwScanner = () => { try { return localStorage.getItem('sb_hw_scanner') === '1'; } catch { return false; } };
+const setHwScanner = (on) => { try { localStorage.setItem('sb_hw_scanner', on ? '1' : '0'); } catch { /* */ } };
+const isField = (el) => !!el && (el.isContentEditable || (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(checkbox|radio|button|submit|range|color|file)$/i.test(el.type || '')));
+const WEDGE = { buf: '', last: 0, fast: 0, target: null, timer: null, val: '' };
+function wedgeScan(code, target) {
+  code = code.trim();
+  if (code.length < 3) return false;
+  const inSheet = target?.closest?.('[data-scanfield]');
+  if (isField(target) && !inSheet && !target.hasAttribute('data-scan')) return false;   // gewoon in een veld getypt/gescand
+  if (inSheet) target.value = WEDGE.val;   // wat de scanner in het invulveld zette weer weghalen
+  else if (isField(target) && target.hasAttribute('data-scan')) { target.dispatchEvent(new Event('change', { bubbles: true })); return true; }
+  if (!hwScanner()) setHwScanner(true);
+  if (navigator.vibrate) navigator.vibrate(40);
+  if (scanRoute) scanRoute(code);
+  else if (pageScan) pageScan(code);
+  else if (state.token && state.me) openCode(code);
+  return true;
+}
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  const now = performance.now();
+  if (e.key === 'Enter' || e.key === 'Tab') {
+    const burst = WEDGE.buf.length >= 3 && WEDGE.fast >= WEDGE.buf.length - 1 && now - WEDGE.last < 100;
+    clearTimeout(WEDGE.timer);
+    if (burst && wedgeScan(WEDGE.buf, WEDGE.target)) { e.preventDefault(); e.stopPropagation(); }
+    WEDGE.buf = '';
+    return;
+  }
+  if (e.key.length !== 1) return;
+  if (now - WEDGE.last > 50) {   // nieuwe reeks
+    WEDGE.buf = ''; WEDGE.fast = 0; WEDGE.target = e.target;
+    WEDGE.val = isField(e.target) ? e.target.value : '';
+  } else WEDGE.fast++;
+  WEDGE.buf += e.key;
+  WEDGE.last = now;
+  clearTimeout(WEDGE.timer);
+  // scanners zonder Enter erachter: na een korte stilte is de code compleet (alleen buiten invulvelden)
+  if (!isField(WEDGE.target) || WEDGE.target.closest?.('[data-scanfield]')) {
+    WEDGE.timer = setTimeout(() => {
+      if (WEDGE.buf.length >= 6 && WEDGE.fast >= WEDGE.buf.length - 1) { const b = WEDGE.buf; WEDGE.buf = ''; wedgeScan(b, WEDGE.target); }
+    }, 150);
+  }
+}, true);
+
+// ================================================================== Bambu Lab-kleurcodes (10100 = PLA Basic Jade White)
+let bambuTable = null;
+async function bambuColor(text) {
+  const codes = String(text || '').match(/(?<!\d)\d{5}(?!\d)/g);
+  if (!codes) return null;
+  if (!bambuTable) bambuTable = await api('/bambu-colors').catch(() => null);
+  if (!bambuTable) return null;
+  const c = codes.find((x) => bambuTable[x]);
+  if (!c) return { code: codes[0], unknown: true };
+  const t = bambuTable[c];
+  const name = t[{ nl: 2, de: 3 }[LANG] || 1] || t[1];
+  return { code: c, manufacturer: 'Bambu Lab', material: t[0], color_name: name, color_hex: t[4][0], color_hexes: t[4].length > 1 ? t[4] : [], color_mode: t[5], bambu_info_idx: t[6] };
+}
+// Kleurcodeveld: bij een bekende Bambu-code kleur, naam (en materiaal) meteen invullen
+function bindBambuCode(input, apply, hintEl) {
+  let seq = 0;
+  const go = async () => {
+    const n = ++seq;
+    const v = input.value.trim();
+    const b = v ? await bambuColor(v) : null;
+    if (n !== seq) return;
+    if (hintEl) {
+      hintEl.innerHTML = !b ? '' : b.unknown ? `<span class="warn-t">Kleurcode ${esc(b.code)} is geen bekende Bambu Lab-code</span>`
+        : `<span class="swatch" style="--c:${colorBg(b)};width:14px;height:14px;vertical-align:-2px"></span> Bambu Lab ${esc(b.material)} · <b>${esc(b.color_name)}</b> ingevuld`;
+    }
+    if (b && !b.unknown) apply(b);
+  };
+  input.addEventListener('input', () => { if (/\d{5}/.test(input.value)) go(); else if (hintEl) hintEl.innerHTML = ''; });
+  input.addEventListener('change', go);
+}
+
 // ================================================================== scanner (barcode/QR via camera)
 let scannerLib = null;
 function loadScanner() {
@@ -743,40 +825,69 @@ async function scanSheet({ title = 'Scannen', hint = 'Richt de camera op de barc
   return new Promise(async (resolve) => {
     const sh = sheet(`${head(title, hint)}
       <div id="reader" class="reader"></div>
+      <div id="hwready" class="card hwready hidden">${icon('scan')}<div class="grow"><b>Klaar om te scannen</b><div class="small muted">Scan met je barcodescanner. Hij hoeft niet in een veld te staan.</div></div></div>
+      <div class="row small" style="margin-top:6px"><a href="#" id="hwtoggle"></a></div>
       <div id="scanmsg" class="small muted" style="min-height:20px;margin-top:8px"></div>
-      <form class="row" id="manual" style="margin-top:8px"><input type="text" name="code" class="grow" placeholder="of typ de code"><button class="btn">OK</button></form>`);
+      <form class="row" id="manual" style="margin-top:8px" data-scanfield><input type="text" name="code" class="grow" placeholder="of typ de code" autocomplete="off"><button class="btn">OK</button></form>`);
     let cam = null, last = '', lastAt = 0, done = false;
     const stop = async () => { try { if (cam?.isScanning) await cam.stop(); cam?.clear(); } catch { /* ok */ } };
     const finish = async (v) => { if (done) return; done = true; await stop(); sh.close(); resolve(v); };
-    const handle = async (code) => {
+    const handle = async (code, hw = false) => {
       const now = Date.now();
-      if (code === last && now - lastAt < 2500) return;
+      if (!hw && code === last && now - lastAt < 2500) return;   // camera ziet dezelfde code vaak meerdere keren
       last = code; lastAt = now;
       if (navigator.vibrate) navigator.vibrate(60);
       if (!continuous) return finish(code);
       const msg = await onCode(code);
       if (msg) $('#scanmsg', sh.body).innerHTML = msg;
     };
-    sh.el.addEventListener('click', (e) => { if (e.target === sh.el || e.target.closest('[data-close]')) { stop(); if (!done) { done = true; resolve(null); } } });
-    sh.el.addEventListener('sheetclose', () => { stop(); if (!done) { done = true; resolve(null); } });
+    const prevRoute = scanRoute;
+    const hwHandle = (code) => handle(code, true);
+    scanRoute = hwHandle;   // een losse barcodescanner komt hier binnen
+    const unroute = () => { if (scanRoute === hwHandle) scanRoute = prevRoute; };
+    sh.el.addEventListener('click', (e) => { if (e.target === sh.el || e.target.closest('[data-close]')) { unroute(); stop(); if (!done) { done = true; resolve(null); } } });
+    sh.el.addEventListener('sheetclose', () => { unroute(); stop(); if (!done) { done = true; resolve(null); } });
     $('#manual', sh.body).onsubmit = (e) => { e.preventDefault(); const v = e.target.code.value.trim(); if (v) { e.target.code.value = ''; handle(v); } };
-    try {
-      await loadScanner();
-      cam = new window.Html5Qrcode('reader', { verbose: false });
-      await cam.start({ facingMode: 'environment' }, { fps: 10, qrbox: (w, h) => ({ width: Math.min(w, 320) * 0.9, height: Math.min(h, 220) * 0.8 }) }, handle, () => {});
-    } catch (e) {
-      $('#reader', sh.body).innerHTML = `<div class="card empty small">Camera niet beschikbaar (${esc(e?.message || e)}). Op de telefoon werkt de camera alleen via https. Typ de code hieronder.</div>`;
-    }
+    const camStart = async () => {
+      $('#hwready', sh.body).classList.add('hidden');
+      $('#reader', sh.body).classList.remove('hidden');
+      $('#hwtoggle', sh.body).textContent = 'Ik gebruik een barcodescanner (camera uit)';
+      try {
+        await loadScanner();
+        if (done) return;
+        cam = new window.Html5Qrcode('reader', { verbose: false });
+        await cam.start({ facingMode: 'environment' }, { fps: 10, qrbox: (w, h) => ({ width: Math.min(w, 320) * 0.9, height: Math.min(h, 220) * 0.8 }) }, handle, () => {});
+      } catch (e) {
+        $('#reader', sh.body).innerHTML = `<div class="card empty small">Camera niet beschikbaar (${esc(e?.message || e)}). Op de telefoon werkt de camera alleen via https. Scan met een barcodescanner of typ de code hieronder.</div>`;
+      }
+    };
+    const hwMode = async () => {
+      await stop();
+      cam = null;
+      $('#reader', sh.body).classList.add('hidden');
+      $('#hwready', sh.body).classList.remove('hidden');
+      $('#hwtoggle', sh.body).textContent = 'Camera gebruiken';
+    };
+    $('#hwtoggle', sh.body).onclick = (e) => {
+      e.preventDefault();
+      const toHw = !$('#reader', sh.body).classList.contains('hidden');
+      setHwScanner(toHw);
+      if (toHw) hwMode(); else camStart();
+    };
+    if (hwScanner()) hwMode(); else camStart();
   });
 }
 // één code scannen en openen wat het is
 async function scanAndOpen() {
   const code = await scanSheet({ title: 'Scan label of doos' });
-  if (!code) return;
+  if (code) openCode(code);
+}
+async function openCode(code) {
   const r = await run(() => api(`/barcode/${encodeURIComponent(code)}`));
   if (r.type === 'spool') return openSpool(r.spool_id, () => render());
   if (r.type === 'item') return openItem(r.item_id, () => render());
   if (r.type === 'filament') { location.hash = `#/toevoegen?f=${r.filament_id}&code=${encodeURIComponent(code)}`; return; }
+  if (r.type === 'suggestion' && can('editor')) { location.hash = `#/toevoegen?code=${encodeURIComponent(code)}`; return; }
   if (can('editor') && window.confirm(`Code ${code} is nog onbekend. Nieuwe rol toevoegen en deze barcode koppelen?`)) location.hash = `#/toevoegen?code=${encodeURIComponent(code)}`;
 }
 
@@ -1778,7 +1889,9 @@ VIEWS.toevoegen = async (view, params) => {
         <div class="field"><span>Kleur</span>
           <div class="chips scroll" id="qc">${QUICK_COLORS.map(([n, h]) => `<button type="button" class="chip" data-cn="${n}" data-ch="${h}"><span class="swatch" style="--c:${h}"></span>${n}</button>`).join('')}</div>
           <div class="row" style="margin-top:6px"><input type="text" name="color_name" placeholder="Kleurnaam, bv. Jade White"><input type="color" name="color_hex" value="#888888"></div>
-          <div id="cmode"></div></div>
+          <div id="cmode"></div>
+          <label class="field" style="margin-top:8px"><span>Kleur-/artikelcode</span><input type="text" name="article_number" inputmode="numeric" placeholder="bv. 10100: bij Bambu Lab vult de kleur zich vanzelf in" data-scan></label>
+          <div class="small" id="bbhint"></div></div>
         <details class="more"><summary>Meer details (temperatuur, minimumvoorraad …)</summary>
           <div class="stack" style="margin-top:8px">
             <div class="three">
@@ -1789,7 +1902,6 @@ VIEWS.toevoegen = async (view, params) => {
             <div class="three">
               <label class="field"><span>Min. voorraad</span><input type="number" name="min_stock" placeholder="0"></label>
               <label class="field"><span>Telt mee</span><select name="min_stock_mode"><option value="alle">Alle rollen</option><option value="nieuw">Alleen nieuwe</option></select></label>
-              <label class="field"><span>Artikelcode</span><input type="text" name="article_number"></label>
             </div>
           </div>
         </details>
@@ -1851,7 +1963,9 @@ VIEWS.toevoegen = async (view, params) => {
   const form = $('#add');
   $('#scanbox').onclick = async () => {
     const code = await scanSheet({ title: 'Doos scannen', hint: 'Scan de barcode op de doos' });
-    if (!code) return;
+    if (code) useBoxCode(code);
+  };
+  const useBoxCode = async (code) => {
     const r = await run(() => api(`/barcode/${encodeURIComponent(code)}`));
     if (r.type === 'spool') { openSpool(r.spool_id); return; }
     scannedCode = code;
@@ -1887,6 +2001,19 @@ VIEWS.toevoegen = async (view, params) => {
     } else toast('Nieuwe barcode: vul het filament één keer in, daarna herkent SpoolBunker hem');
   };
   const cmode = mountColorMode($('#cmode'), form.color_hex);
+  bindBambuCode(form.article_number, (b) => {
+    if (!form.manufacturer.value.trim() || /bambu/i.test(form.manufacturer.value)) {
+      form.manufacturer.value = 'Bambu Lab';
+      form.material.value = b.material;
+      $$('#mat [data-mat]').forEach((c) => c.classList.toggle('on', c.dataset.mat === b.material));
+    }
+    form.color_name.value = b.color_name;
+    form.color_hex.value = b.color_hex;
+    form.color_hex.dispatchEvent(new Event('input'));
+    cmode.set(b.color_mode, b.color_hexes.length ? b.color_hexes : [b.color_hex]);
+  }, $('#bbhint'));
+  pageScan = (code) => useBoxCode(code);   // losse scanner op deze pagina = doos scannen
+  if (scannedCode && !params.get('f')) setTimeout(() => useBoxCode(scannedCode), 0);   // gescand vanaf een andere pagina
   const tareInput = $('#tare');
   let tareTouched = false;
   tareInput.addEventListener('input', () => (tareTouched = true));
@@ -2111,6 +2238,21 @@ function editFilament(f) {
       ${can('admin') ? '<button type="button" class="btn danger" id="fdel">Verwijderen / archiveren</button>' : ''}
     </form>`);
   const fcm = mountColorMode($('#fcmode', sh.body), $('[name=color_hex]', sh.body), { mode: f.color_mode, colors: f.color_hexes });
+  if (ed) {
+    const an = $('[name=article_number]', sh.body);
+    an.setAttribute('data-scan', '');
+    an.insertAdjacentHTML('afterend', '<div class="small" id="ebbhint" style="margin-top:4px"></div>');
+    const isBambu = () => /bambu/i.test($('[name=manufacturer_id]', sh.body).selectedOptions[0]?.textContent || '');
+    bindBambuCode(an, (b) => {
+      if (!isBambu()) { $('#ebbhint', sh.body).innerHTML = '<span class="muted">Merk is geen Bambu Lab: kleur niet aangepast</span>'; return; }
+      $('[name=name]', sh.body).value = b.color_name;
+      $('[name=material]', sh.body).value = b.material;
+      const ch = $('[name=color_hex]', sh.body);
+      ch.value = b.color_hex; ch.dispatchEvent(new Event('input'));
+      fcm.set(b.color_mode, b.color_hexes.length ? b.color_hexes : [b.color_hex]);
+      if (!$('[name=bambu_info_idx]', sh.body).value && b.bambu_info_idx) $('[name=bambu_info_idx]', sh.body).value = b.bambu_info_idx;
+    }, $('#ebbhint', sh.body));
+  }
   $('[data-stars]', sh.body)?.addEventListener('click', (e) => {
     const b = e.target.closest('[data-star]'); if (!b) return;
     const v = Number(b.dataset.star) === Number($('[name=rating]', sh.body).value) ? '' : b.dataset.star;

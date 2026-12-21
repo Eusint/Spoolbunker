@@ -151,6 +151,14 @@ def _apply_filament(db: Session, f: Filament, body: FilamentIn):
         f.category_id, f.category_manual = (c.id if c else None), False
 
 
+@router.get("/bambu-colors")
+def bambu_color_table(_: Principal = Depends(viewer)):
+    """Alle Bambu Lab-kleurcodes, voor automatisch invullen in de app."""
+    from fastapi.responses import JSONResponse
+    from .. import bambu_colors
+    return JSONResponse(bambu_colors.table(), headers={"Cache-Control": "private, max-age=86400"})
+
+
 @router.post("/filaments")
 def create_filament(body: FilamentIn, _: Principal = Depends(editor), db: Session = Depends(get_db)):
     f = Filament()

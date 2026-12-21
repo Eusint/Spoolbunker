@@ -1,5 +1,18 @@
 # Wijzigingen
 
+## 3.16.0
+
+**Barcodescanner (Bluetooth of USB)**
+- Een losse barcodescanner, zoals een Datalogic, werkt nu overal in de app: bij Doos scannen, het ontvangen van bestellingen, inventariseren, uitlenen en op elke pagina.
+- Je hoeft geen veld aan te klikken: scan gewoon. Staat er geen scanvenster open, dan opent SpoolBunker wat je scant (rol, artikel of doos). Op *Rol toevoegen* werkt een scan als *Doos scannen*.
+- Het scanvenster onthoudt per apparaat dat je een scanner gebruikt en opent dan de camera niet meer. Wisselen kan met één tik.
+- Dezelfde doos twee keer snel achter elkaar scannen telt nu ook twee keer.
+
+**Bambu Lab-kleurcodes**
+- Vul bij een rol of filament de kleurcode in (bijv. 10100) en de juiste kleur, kleurnaam en het materiaal worden meteen ingevuld, ook bij tweekleurige en verloopkleuren. De kleuren komen uit de officiële lijst van Bambu Lab (342 codes).
+- Het veld staat nu direct bij Kleur, niet meer verstopt onder *Meer details*.
+- Alleen een kleurcode ingevuld bij een Bambu Lab-rol? Dan vult SpoolBunker de rest ook zelf aan.
+
 ## 3.15.0
 
 **Monitor aanpassen vanuit SpoolBunker**
